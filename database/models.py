@@ -66,7 +66,7 @@ class Client(Base):
     __tablename__ = "clients"
 
     id : Mapped[int] = mapped_column(Integer, primary_key=True)
-    name : Mapped[str] = mapped_column(String(100), nullable=False)
+    name : Mapped[str] = mapped_column(String(255), nullable=False)
     street : Mapped[str] = mapped_column(String(100), nullable=False)
     number : Mapped[str] = mapped_column(String(25), default="S/N")
     floor : Mapped[str|None] = mapped_column(String(25), nullable=True)
@@ -86,7 +86,7 @@ class Client(Base):
 class Product(Base):
     __tablename__ = "products"
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    name: Mapped[str] = mapped_column(String(100), nullable=False)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
     price: Mapped[float] = mapped_column(Float, nullable=False)
     description : Mapped[str|None] = mapped_column(String(255), nullable=True)
 
