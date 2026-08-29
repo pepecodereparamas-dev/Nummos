@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field, EmailStr, PastDatetime, FutureDatetime, field_validator
+from pydantic import BaseModel, Field, EmailStr, PastDatetime, FutureDatetime, field_validator, PositiveFloat
 from database.models import InvoiceStatus, AutonomousCommunity
 from schwifty import IBAN
 
@@ -19,7 +19,7 @@ class CompanyData(BaseModel):
 
 class MyCompanyIN(CompanyData):  
 
-    logo_dir : str = Field(max_length=255)
+    logo_dir : str|None = Field(default=None, max_length=255)
     iban : str|None = None
 
     @field_validator("iban")
@@ -41,7 +41,8 @@ class UserIN(BaseModel):
     
     name: str = Field(max_length=255)
     email: EmailStr
-    hashed_password: str = Field(min_length=8, max_length=72)
+    password: str = Field(min_length=8, max_length=255)
+    status: bool = True
 
 
 class ClientIN(CompanyData):
@@ -53,7 +54,7 @@ class ClientIN(CompanyData):
 class ProductIN(BaseModel):
     
     name: str = Field(max_length=255)
-    price: float
+    price: PositiveFloat
     description: str|None = Field(default=None, max_length=255)
 
 
@@ -68,12 +69,12 @@ class InvoiceItemIN(BaseModel):
 
 class InvoiceIN(BaseModel):
     
-    invoice_number: str = Field(pattern=r"^F\d{10}$")
+    invoice_number: str = Field(pattern=r"^F\d{9}$")
     client_id: int
     date: PastDatetime
     due_date: FutureDatetime
     subtotal: float
     iva: float
     total: float
-    status: InvoiceStatus
+    status: InvoiceStatus|None
     items: list[InvoiceItemIN]

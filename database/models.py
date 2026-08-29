@@ -1,5 +1,5 @@
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-from sqlalchemy import ForeignKey, String, Integer, Float, Date, Enum as SQLEnum
+from sqlalchemy import ForeignKey, String, Integer, Float, Date, Boolean, Enum as SQLEnum
 from enum import Enum
 from datetime import datetime
 
@@ -7,6 +7,7 @@ class InvoiceStatus(Enum):
     PAGADA = "Pagada"
     IMPAGADA = "Impagada"
     PENDIENTE = "Pendiente"
+    ALBARAN = "Albarán"
 
 
 class AutonomousCommunity(Enum):
@@ -51,6 +52,7 @@ class MyCompany(Base):
     email : Mapped[str] = mapped_column(String(50), nullable=False)
     nif : Mapped[str] = mapped_column(String(9), nullable=False)
     logo_dir : Mapped[str|None] = mapped_column(String(255), nullable=True)
+    iban : Mapped[str|None] = mapped_column(String(255), nullable=True)
 
 
 class User(Base):
@@ -60,6 +62,7 @@ class User(Base):
     name : Mapped[str] = mapped_column(String(100), nullable=False)
     email : Mapped[str] = mapped_column(String(100), nullable=False)
     hashed_password : Mapped[str] = mapped_column(String(255), nullable=False)
+    status : Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 
 class Client(Base):
@@ -102,7 +105,7 @@ class Invoice(Base):
     subtotal : Mapped[float] = mapped_column(Float, nullable=False)
     iva : Mapped[float] = mapped_column(Float, nullable=False) # 21%
     total : Mapped[float] = mapped_column(Float, nullable=False)
-    status : Mapped[InvoiceStatus] = mapped_column(SQLEnum(InvoiceStatus))
+    status : Mapped[InvoiceStatus] = mapped_column(SQLEnum(InvoiceStatus), default=InvoiceStatus.ALBARAN)
 
     items : Mapped[list["InvoiceItem"]] = relationship(back_populates="invoice")
     client : Mapped["Client"] = relationship(back_populates="invoices")

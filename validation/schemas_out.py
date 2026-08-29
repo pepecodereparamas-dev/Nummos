@@ -34,6 +34,7 @@ class UserOUT(BaseModel):
     id: int
     name: str
     email: str
+    status: bool
 
 
 class ProductOUT(BaseModel):
