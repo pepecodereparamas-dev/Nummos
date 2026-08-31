@@ -6,7 +6,7 @@ from schwifty import IBAN
 class CompanyData(BaseModel):
     name: str = Field(max_length=255)
     street: str = Field(max_length=100)
-    number: str = Field(max_length=25)
+    number: str|None = Field(default="S/N", max_length=25)
     floor: str|None = Field(default=None, max_length=25)
     door: str|None = Field(default=None, max_length=25)
     city: str = Field(max_length=100)
@@ -31,18 +31,20 @@ class MyCompanyIN(CompanyData):
         try:
             IBAN(iban)
 
-        except ValueError as ve:
-            raise ValueError("IBAN inválido") from ve
+        except ValueError as e:
+            raise e
 
         return iban
 
 
+
 class UserIN(BaseModel):
     
-    name: str = Field(max_length=255)
+    name: str = Field(min_length=1, max_length=255)
     email: EmailStr
     password: str = Field(min_length=8, max_length=255)
     status: bool = True
+
 
 
 class ClientIN(CompanyData):
@@ -76,5 +78,5 @@ class InvoiceIN(BaseModel):
     subtotal: float
     iva: float
     total: float
-    status: InvoiceStatus|None
+    status: InvoiceStatus|None = InvoiceStatus.ALBARAN
     items: list[InvoiceItemIN]

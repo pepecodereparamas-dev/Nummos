@@ -1,35 +1,24 @@
 from PySide6.QtWidgets import QScrollArea, QWidget, QVBoxLayout, QLabel, QPushButton
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QPixmap
-from front.collapsible_section import CollapsibleSection
+from PySide6.QtCore import Qt, Signal
+from front.main_menu.collapsible_section import CollapsibleSection
 from front.contact_box import ContactBox
+from front.assets.texts import SIDEBAR_MENU, CONTACT_US, INSTRUCTIONS
+from src.router import Router, Message
 
 
 
 class Sidebar(QScrollArea):
+
     def __init__(self):
         super().__init__()
+        self.router = Router()
         self.setWidgetResizable(True)
         self.setMinimumWidth(280)
         self.setMaximumWidth(380)
         self.sections = []
 
-        self.menu = {
-            "Mi Empresa": ["Mis datos", "Logo"],
-            "Albaranes": ["Nuevo albarán", "Ver albaranes"],
-            "Facturación": ["Nueva factura", "Ver facturas"],
-            "Clientes": ["Nuevo cliente", "Ver clientes"],
-            "Productos": ["Nuevo producto", "Ver productos"],
-            "Ajustes Visuales": ["Tema", "Preferencias"]
-        }
-
-        self.contact = {
-            "front/assets/icons/whatsapp_icon.png" : "684 63 44 11",
-            "front/assets/icons/website_icon.png" : "https://www.reparamas.es/"
-        }
-
         container = QWidget()
-        container.setObjectName("sidebar_container")
+        container.setObjectName("sidebarContainer")
         layout = QVBoxLayout(container)
         layout.setContentsMargins(10, 10, 10, 10)
         layout.setSpacing(2)
@@ -41,12 +30,16 @@ class Sidebar(QScrollArea):
         layout.addWidget(title)
         layout.addSpacing(10)
 
-        for section_name, items in self.menu.items():
+        for section_name, items in SIDEBAR_MENU.items():
             section = CollapsibleSection(section_name)
  
             for item_name in items:
                 btn = QPushButton(item_name)
                 btn.setObjectName("secondary")
+
+                key = f"{section_name}::{item_name}"
+                btn.clicked.connect(lambda checked=False, k=key: self._on_click(k))
+
                 section.add_widget(btn)
  
             section.expanded.connect(self._collapse_others)
@@ -60,13 +53,25 @@ class Sidebar(QScrollArea):
         contact_title.setAlignment(Qt.AlignCenter)
         layout.addWidget(contact_title)
 
-        for icon, text in self.contact.items():
+        for icon, text in CONTACT_US.items():
                     contact_box = ContactBox(icon, text)
                     layout.addWidget(contact_box)
         
         self.setWidget(container)
+
  
     def _collapse_others(self, opened_section: CollapsibleSection):
+
         for section in self.sections:
             if section is not opened_section:
                 section.collapse()
+
+
+    def _on_click(self, key):
+        instruction = INSTRUCTIONS.get(key)
+
+        if instruction:
+            self.router.handle(Message(instruction=instruction, data=key))
+
+        else:
+            self.router.raise_error_box(Message(instruction="error", data=f"No existe el la función: {key}."))

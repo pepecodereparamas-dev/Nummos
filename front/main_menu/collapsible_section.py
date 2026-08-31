@@ -20,6 +20,7 @@ class CollapsibleSection(QWidget):
         self.toggle_button.clicked.connect(self._on_toggle)
 
         self.content = QWidget()
+        self.content.setObjectName("collapsible")
         self.content_layout = QVBoxLayout(self.content)
         self.content_layout.setContentsMargins(20, 4, 4, 8)
         self.content_layout.setSpacing(4)
@@ -38,7 +39,7 @@ class CollapsibleSection(QWidget):
         self.content.setVisible(checked)
         self.toggle_button.setArrowType(Qt.DownArrow if checked else Qt.RightArrow)
         if checked:
-            self.expanded.emit(self)   # avisa "me abrí" a quien esté escuchando
+            self.expanded.emit(self)
 
     def collapse(self):
         self.toggle_button.setChecked(False)

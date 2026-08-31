@@ -1,7 +1,12 @@
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-from sqlalchemy import ForeignKey, String, Integer, Float, Date, Boolean, Enum as SQLEnum
+from sqlalchemy.orm import (
+    DeclarativeBase, Mapped, mapped_column, relationship
+    )
+from sqlalchemy import (
+    ForeignKey, String, Integer, Float, Date, Boolean, Enum as SQLEnum
+    )
 from enum import Enum
 from datetime import datetime
+
 
 class InvoiceStatus(Enum):
     PAGADA = "Pagada"
@@ -36,8 +41,9 @@ class Base(DeclarativeBase):
     pass
 
 
-class MyCompany(Base):
-    __tablename__ = "my_company"
+
+class Company(Base):
+    __abstract__ = True
 
     id : Mapped[int] = mapped_column(Integer, primary_key=True)
     name : Mapped[str] = mapped_column(String(100), nullable=False)
@@ -49,10 +55,17 @@ class MyCompany(Base):
     postal_code : Mapped[str] = mapped_column(String(5), nullable=False)
     community : Mapped[AutonomousCommunity] = mapped_column(SQLEnum(AutonomousCommunity), nullable=False)
     phone_number : Mapped[str] = mapped_column(String(9), nullable=False)
-    email : Mapped[str] = mapped_column(String(50), nullable=False)
-    nif : Mapped[str] = mapped_column(String(9), nullable=False)
+    email : Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
+    nif : Mapped[str] = mapped_column(String(9), nullable=False, unique=True)
+
+
+
+class MyCompany(Company):
+    __tablename__ = "my_company"
+
     logo_dir : Mapped[str|None] = mapped_column(String(255), nullable=True)
     iban : Mapped[str|None] = mapped_column(String(255), nullable=True)
+
 
 
 class User(Base):
@@ -65,25 +78,14 @@ class User(Base):
     status : Mapped[bool] = mapped_column(Boolean, nullable=False)
 
 
-class Client(Base):
+
+class Client(Company):
     __tablename__ = "clients"
 
-    id : Mapped[int] = mapped_column(Integer, primary_key=True)
-    name : Mapped[str] = mapped_column(String(255), nullable=False)
-    street : Mapped[str] = mapped_column(String(100), nullable=False)
-    number : Mapped[str] = mapped_column(String(25), default="S/N")
-    floor : Mapped[str|None] = mapped_column(String(25), nullable=True)
-    door : Mapped[str|None] = mapped_column(String(25), nullable=True)
-    city : Mapped[str] = mapped_column(String(100), nullable=False)
-    postal_code : Mapped[str] = mapped_column(String(5), nullable=False)
-    community : Mapped[AutonomousCommunity] = mapped_column(SQLEnum(AutonomousCommunity), nullable=False)
-    phone_number : Mapped[str] = mapped_column(String(9), nullable=False)
-    email : Mapped[str] = mapped_column(String(50), nullable=False)
-    nif : Mapped[str] = mapped_column(String(9), nullable=False)
-    logo_dir : Mapped[str|None] = mapped_column(String(255), nullable=True)
     notes : Mapped[str|None] = mapped_column(String(255), nullable=True)
 
     invoices : Mapped[list["Invoice"]] = relationship(back_populates="client")
+
 
 
 class Product(Base):
@@ -92,6 +94,7 @@ class Product(Base):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     price: Mapped[float] = mapped_column(Float, nullable=False)
     description : Mapped[str|None] = mapped_column(String(255), nullable=True)
+
 
 
 class Invoice(Base):
@@ -109,6 +112,7 @@ class Invoice(Base):
 
     items : Mapped[list["InvoiceItem"]] = relationship(back_populates="invoice")
     client : Mapped["Client"] = relationship(back_populates="invoices")
+
 
 
 class InvoiceItem(Base):

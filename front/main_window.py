@@ -6,10 +6,11 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 
-from front.sidebar import Sidebar
-from front.right_panel import RightPanel
+from front.main_menu.sidebar import Sidebar
+from front.right_panel.right_panel import RightPanel
 from front.ui.stylesheet import build_stylesheet
 from front.ui.pastel_theme import ROLES
+from src.info_manager import InfoManager
 
 class MainWindow(QMainWindow):
     def __init__(self):
@@ -23,7 +24,7 @@ class MainWindow(QMainWindow):
 
         self.root = QHBoxLayout(central)
         self.create_widgets()
-
+        
 
     def create_widgets(self):
         self.sidebar = Sidebar()
@@ -32,7 +33,6 @@ class MainWindow(QMainWindow):
         self.root.addWidget(self.sidebar, 28)
         self.root.addWidget(self.right_panel, 72)
 
-    
 
 
 

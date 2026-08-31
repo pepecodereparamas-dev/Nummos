@@ -5,10 +5,10 @@ import secrets
 import string
 
 class PwdHasher:
-    def __init__(self, pwd: str|None = None):
-        
-        self.pwd = self.random_pwd() if not pwd else pwd
-        self.hashed_pwd = self.hash_pwd(self.pwd)
+    def __init__(self, random: str|None = None):
+
+        if random is not None:
+            self.random_pwd = self.random_pwd() 
 
       
     def verify(self, pwd: str, hashed_pwd: str) -> bool:
@@ -29,17 +29,27 @@ class PwdHasher:
 
 
 def clear_empty(data: dict) -> dict:
-    return {k: (v.strip() if v not in ("", None) else None) for k, v in data.items()}
+    return {k: (v.strip() if v != "" else None) for k, v in data.items()}
 
 
 def validation_error_report(error: ValidationError) -> dict:
-    return {
-        "number" : error.error_count(),
-        "errors" : [{
-            k: (v if type(v) != tuple else v[0]) for k, v in e.items() if k in ('loc', 'input')
-            } for e in error.errors()]
-    }
+    return [
+        {k: (v if type(v) != tuple else v[0]) for k, v in e.items() if k in ('loc', 'input')}
+         for e in error.errors()
+         ]
 
 
 def create_invoice_number(id: int):
     return "F" + str(date.today().strftime('%y%m%d')) + f"{id:03d}"
+
+
+def capitalize_dict(data: dict) -> dict:
+        return {
+    k: (
+        v.upper() if k == "nif"
+        else ' '.join(v.capitalize() for v in v.split()) if k in ("name", "street", "city") and v is not None
+        else v.capitalize() if k != "community" and v is not None
+        else v
+    )
+    for k, v in data.items()
+}
