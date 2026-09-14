@@ -1,3 +1,14 @@
+from database.models import Client, User, Product, MyCompany, Invoice, Job
+from validation.schemas_out import ClientOUT, UserOUT, ProductOUT, MyCompanyOUT, InvoiceOUT, JobOUT
+from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.exc import (
+    IntegrityError, DataError, OperationalError, SQLAlchemyError
+)
+from typing import TypeVar
+from pydantic import BaseModel
+
+
+
 WELCOME_TEXT = """
 <div style="text-align:center;">
     <p style="font-size:17px; font-weight:600; font-style:italic;
@@ -39,16 +50,17 @@ FIELDS_ES = {
     "notes": "Notas",
     "logo_dir": "Directorio del logo",
     "iban": "Iban",
-    "password": "Contraseña",
+    "hashed_password": "Contraseña",
     "price": "Precio",
     "description": "Descripción",
-    "quantity": "Cantidad"
+    "quantity": "Cantidad",
+    "status": "Estado",
+    "budget": "Presupuesto",
+    "done": "Completado",
+    "date": "Fecha",
+    "client": "Cliente"
 }
 
-
-PASSWORD_INSTRUCTIONS = """
-La contraseña debe constar de al menos 8 caracteres.
-En caso de desear generar una contraseña aleatoria, pulsa en 'Generar'."""
 
 
 SIDEBAR_MENU = {
@@ -73,36 +85,61 @@ SIDEBAR_MENU = {
         "Ver productos"
     ],
     "Usuarios": [
-        "Añadir usuario",
+        "Nuevo usuario",
         "Ver usuarios",
         "Mi usuario"
     ],
-    "Ajustes Visuales": [
+    "Trabajos": [
+        "Nuevo trabajo",
+        "Trabajos pendientes"
+    ],
+    "Ajustes": [
         "Tema", 
         "Preferencias"
     ]
+    
 }
 
 INSTRUCTIONS = {
-    "Mi Empresa::Mis datos": "view_my_data",
-    "Albaranes::Nuevo albarán": "create_invoice",
-    "Albaranes::Ver albaranes": "view_invoices",
+    "Mi Empresa::Mis datos": "my_company_check",
+    "Albaranes::Nuevo albarán": "open_page",
+    "Albaranes::Ver albaranes": "open_page",
     "Albaranes::Facturar albarán": "invoice_delivery_note",
     "Facturación::Ver facturas": "view_invoices",
     "Facturación::Facturas pendientes": "view_pending_invoices",
-    "Clientes::Nuevo cliente": "create_client",
-    "Clientes::Ver clientes": "view_clients",
-    "Productos::Nuevo producto": "create_product",
-    "Productos::Ver productos": "view_products",
-    "Usuarios::Añadir usuario": "create_user",
-    "Usuarios::Ver usuarios": "view_users",
+    "Clientes::Nuevo cliente": "open_page",
+    "Clientes::Ver clientes": "open_page",
+    "Productos::Nuevo producto": "open_page",
+    "Productos::Ver productos": "open_page",
+    "Usuarios::Nuevo usuario": "open_page",
+    "Usuarios::Ver usuarios": "open_page",
     "Usuarios::Mi usuario": "view_my_user_data",
-    "Ajustes Visuales::Tema": "change_theme",
-    "Ajustes Visuales::Preferencias": "change_preferences"
+    "Trabajos::Nuevo trabajo": "open_page",
+    "Trabajos::Trabajos pendientes": "open_page",
+    "Ajustes::Tema": "change_theme",
+    "Ajustes::Preferencias": "change_preferences"
 }
+
+PASSWORD_HINT = """La contraseña debe tener al menos: 8 caracteres, una mayúscula, una minúscula, un número y un carácter especial."""
 
 
 CONTACT_US = {
     "front/assets/icons/whatsapp_icon.png" : "684 63 44 11",
     "front/assets/icons/website_icon.png" : "https://www.reparamas.es/"
 }
+
+
+MODEL_TO_SCHEMA = {
+    Client: ClientOUT,
+    User: UserOUT,
+    Product: ProductOUT,
+    MyCompany: MyCompanyOUT,
+    Invoice: InvoiceOUT,
+    Job: JobOUT
+}
+
+
+
+SQLITE_ERRORS = (IntegrityError, DataError, OperationalError, SQLAlchemyError)
+SQLITE_MODEL = TypeVar("SQLAlchemyModel", bound=DeclarativeBase)
+PYDANTIC_SCHEMA = TypeVar("PydanticOUT", bound=BaseModel)

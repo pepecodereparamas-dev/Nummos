@@ -1,13 +1,10 @@
 from database.session import get_db
-from typing import TypeVar
-from sqlalchemy.orm import DeclarativeBase
-from sqlalchemy.exc import (
-    IntegrityError, DataError, OperationalError, SQLAlchemyError
-)
+from sqlalchemy import inspect, String, Text, or_
+from sqlalchemy.orm import joinedload
+from front.assets.texts import SQLITE_ERRORS, SQLITE_MODEL
 from src.errors import DatabaseError, NotFoundError
+from database.models import Client
 
-SQLITE_ERRORS = (IntegrityError, DataError, OperationalError, SQLAlchemyError)
-SQLITE_MODEL = TypeVar("SQLAlchemyModel", bound=DeclarativeBase)
 
 def create(data: dict, model: type[SQLITE_MODEL]) -> None:
 
@@ -40,14 +37,26 @@ def read_one(model: type[SQLITE_MODEL], id: int) -> SQLITE_MODEL:
 def read_all(model: type[SQLITE_MODEL]) -> list[SQLITE_MODEL]:
 
     with get_db() as db:
-        return db.query(model).all()
+        query = db.query(model)
+
+        mapper = inspect(model)
+        for rel in mapper.relationships:
+            query = query.options(joinedload(rel.class_attribute))
+
+        return query.all()
+
+
+def read_by_field(model: type[SQLITE_MODEL], field: str, value) -> SQLITE_MODEL | None:
+
+    with get_db() as db:
+        return db.query(model).filter(getattr(model, field) == value).first()
 
 
 def update(model: type[SQLITE_MODEL], id: int, fields: list[str], values: list[str]):
 
     with get_db() as db:
 
-        model_db = read_one(model, id)
+        model_db = db.get(model, id)
 
         for f, v in zip(fields, values):
             setattr(model_db, f, v) 
@@ -76,5 +85,25 @@ def delete(model: type[SQLITE_MODEL], id: int):
 
         except SQLITE_ERRORS as e:
             db.rollback()
-            raise e
+            raise DatabaseError(e)
 
+
+def generic_search(model: type[SQLITE_MODEL], texto: str) -> list:
+
+    with get_db() as db:
+
+        if not texto:
+            return db.query(model).all()
+
+        mapper = inspect(model)
+        str_columns = [
+            col for col in mapper.columns
+            if isinstance(col.type, (String, Text))
+        ]
+
+        if not str_columns:
+            return []
+
+        conditions = [col.ilike(f"%{texto}%") for col in str_columns]
+
+        return db.query(model).filter(or_(*conditions)).all()

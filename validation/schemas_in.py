@@ -1,6 +1,17 @@
 from pydantic import BaseModel, Field, EmailStr, PastDatetime, FutureDatetime, field_validator, PositiveFloat
 from database.models import InvoiceStatus, AutonomousCommunity
 from schwifty import IBAN
+from datetime import date as date_type
+from typing import Annotated
+from pydantic import AfterValidator
+
+
+def _not_in_the_past(value: date_type) -> date_type:
+    if value < date_type.today():
+        raise ValueError("La fecha debe ser hoy o una fecha futura")
+    return value
+
+TodayOrFutureDate = Annotated[date_type, AfterValidator(_not_in_the_past)]
 
 
 class CompanyData(BaseModel):
@@ -16,6 +27,9 @@ class CompanyData(BaseModel):
     email: EmailStr
     nif: str = Field(pattern=r"^([A-Za-z]\d{8}|\d{8}[A-Za-z])$")
 
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### MY COMPANY ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 class MyCompanyIN(CompanyData):  
 
@@ -36,22 +50,28 @@ class MyCompanyIN(CompanyData):
 
         return iban
 
-
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### USER ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 class UserIN(BaseModel):
     
     name: str = Field(min_length=1, max_length=255)
     email: EmailStr
-    password: str = Field(min_length=8, max_length=255)
+    hashed_password: str = Field(min_length=8, max_length=255)
     status: bool = True
 
-
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### CLIENT ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 class ClientIN(CompanyData):
 
     notes : str|None = Field(default=None, max_length=255)
     
-
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### PRODUCT ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 class ProductIN(BaseModel):
     
@@ -59,7 +79,9 @@ class ProductIN(BaseModel):
     price: PositiveFloat
     description: str|None = Field(default=None, max_length=255)
 
-
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### INVOICE ITEM ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 class InvoiceItemIN(BaseModel):
 
@@ -68,6 +90,9 @@ class InvoiceItemIN(BaseModel):
     unit_price: float = Field(ge=0)
     total: float = Field(ge=0)
 
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### INVOICE ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 class InvoiceIN(BaseModel):
     
@@ -80,3 +105,14 @@ class InvoiceIN(BaseModel):
     total: float
     status: InvoiceStatus|None = InvoiceStatus.ALBARAN
     items: list[InvoiceItemIN]
+
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### JOB ### 
+#---------------------------------------------------------------------------------------------------------------------#
+
+class JobIN(BaseModel):
+    client_id: int
+    date: TodayOrFutureDate
+    budget: float | None = None
+    notes: str | None = ""
+    done: bool = False

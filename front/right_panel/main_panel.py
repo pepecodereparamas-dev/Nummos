@@ -1,75 +1,40 @@
 from PySide6.QtWidgets import (
-    QMessageBox, QWidget, QVBoxLayout, QHBoxLayout, 
-    QLabel,QPushButton, QStackedWidget
+    QMessageBox, QWidget, QVBoxLayout, QStackedWidget
 )
-from PySide6.QtCore import Signal, Slot, QObject, Qt
-from typing import TypeVar
-
-from front.right_panel.welcome import Watermark, WelcomeLabel
-from front.forms.client_form import ClientForm
-from front.forms.user_form import UserForm
-from front.pages.tables import ClientTable
-from validation.schemas_out import ClientOUT
+from PySide6.QtCore import Slot, QObject
+from front.pages.page_model import WelcomePage, Page
 from src.router import Router
 from src.errors import PageError
-
-FORMS = TypeVar("FORMS", ClientForm, UserForm)
-
-
-class Page(QWidget):
-    close_requested = Signal()
-
-    def __init__(self, title: str|None, body: QWidget):
-        super().__init__()
-
-        self.body = body
-        self.root_layout = QVBoxLayout(self)
-        self.root_layout.setContentsMargins(2, 2, 2, 2)
-        self.root_layout.setSpacing(6)
-
-        self.btn_layout = QHBoxLayout()
-        self.btn_layout.setContentsMargins(2, 2, 2, 2)
-
-        self.close_btn = QPushButton("Salir")
-        self.close_btn.setObjectName("warning")
-        self.close_btn.clicked.connect(self._to_close)
-
-        if title:
-            self.title = QLabel(title)
-            self.title.setObjectName("pageTitle")
-            self.title.setAlignment(Qt.AlignCenter)
-            self.btn_layout.addWidget(self.title)
-
-        self.btn_layout.addStretch()
-        self.btn_layout.addWidget(self.close_btn)
-        
-        self.root_layout.addLayout(self.btn_layout)
-        self.root_layout.addWidget(self.body)
-
-    def _to_close(self):
-        self.close_requested.emit()
-
-        
-
-class WelcomePage(QWidget):
-    def __init__(self):
-        super().__init__()
-
-        self.watermark = Watermark(self)
-        self.welcome_label = WelcomeLabel(self)
-        self.watermark.lower()
-        self.welcome_label.raise_()
+from front.pages.details import (
+    ClientDetailPage, ProductDetailPage, 
+    UserDetailPage, MyCompanyDetailPage, JobDetailPage
+    )
+from front.pages.forms import (
+    ClientForm, ProductForm, 
+    UserForm, MyCompanyForm, JobForm
+    )
+from front.pages.tables import (
+    ClientsPage, ProductsPage, 
+    UsersPage, PendingJobsPage
+    )
 
 
-    def resizeEvent(self, event):
-        self.watermark.resize(self.size())
-        margin_x = self.width() // 8
-        self.welcome_label.setGeometry(
-            margin_x, 30, self.width() - 2 * margin_x, self.height() - 60
-        )
-        super().resizeEvent(event)
-
-
+_BODY_PAGE_FACTORY = {
+    "Mi Empresa::Mis datos": MyCompanyForm,
+    "MyCompany::details": MyCompanyDetailPage,
+    "Clientes::Nuevo cliente": ClientForm,
+    "Clientes::Ver clientes": ClientsPage,
+    "Client::details": ClientDetailPage,
+    "Productos::Nuevo producto": ProductForm,
+    "Productos::Ver productos": ProductsPage,
+    "Product::details": ProductDetailPage,
+    "Usuarios::Nuevo usuario": UserForm,
+    "Usuarios::Ver usuarios": UsersPage,
+    "User::details": UserDetailPage,
+    "Trabajos::Nuevo trabajo": JobForm,
+    "Trabajos::Trabajos pendientes": PendingJobsPage,
+    "Job::details": JobDetailPage
+}
 
 class MainPanel(QWidget):
     def __init__(self):
@@ -77,10 +42,17 @@ class MainPanel(QWidget):
         self.stack = QStackedWidget(self)
         self.page_manager = PageManager(self.stack)
         self.router = Router()
-        self.router.ok.connect(self._show_router_ok)
-        self.router.error.connect(self._show_router_error)
 
-        self.router.create_client.connect(self.open_page)
+        #Connections
+        self._signals = (
+            "ok", "error", "open_page", "details"
+            )
+        self._methods = (
+            "_show_router_ok", "_show_router_error", "_open_page", "_on_details"
+            )
+    
+        for signal, method in zip(self._signals, self._methods):
+            getattr(self.router, signal).connect(getattr(self, method))
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(10, 10, 10, 10)
@@ -90,7 +62,7 @@ class MainPanel(QWidget):
 
     @Slot(str, str)
     def _show_router_error(self, instruction: str, data: str):
-        QMessageBox.warning(self, "Error", f"Error al ejecutar '{instruction}',\n'{data}'.")
+        QMessageBox.warning(self, "Error", f"{instruction.capitalize()}\n{data}.")
 
 
     @Slot(str, str)
@@ -98,27 +70,30 @@ class MainPanel(QWidget):
         QMessageBox.information(self, "Éxito", data)
 
 
-    @Slot(str)
-    def open_page(self, key: str):
+    def _open_page(self, key: str, data: dict | None = None):
         try:
-            self.page_manager.raise_page(key)
+            self.page_manager.raise_page(key, data)
 
         except PageError as pe:
-            QMessageBox.warning(self, "Error", pe)
+            QMessageBox.warning(self, "Error", str(pe))
+
+
+    def _on_details(self, data: dict, model):
+        key = f"{model.__name__}::details"
+        self._open_page(key, data)
 
 
 
 class PageManager():
     def __init__(self, stack: QStackedWidget):
+        self.router = Router()
         self.stack = stack
         self._pages = {}
         self._history: list[WelcomePage|Page] = []
-        self._body_page_factories = {
-                    "Clientes::Nuevo cliente": ClientForm,
-                }
 
         self.welcome_page = WelcomePage()
         self._activate("Welcome", self.welcome_page)
+        self.router.close_request.connect(self._close_page)
 
 
     def _activate(self, key: str, page: Page):
@@ -130,24 +105,33 @@ class PageManager():
         self._history.append(page)
 
 
-    def raise_page(self, key: str):
-        page = self._pages.get(key)
+    @staticmethod
+    def _filter_page_key(key: str, data: dict | None = None):
+        if not data:
+            return key
+
+        return f"{key}::{data.get('id')}"
+
+
+    def raise_page(self, key: str, data: dict | None = None):
+        page_key = self._filter_page_key(key, data)
+        page = self._pages.get(page_key)
 
         if page is None:
-            body = self._body_page_factories.get(key)
-            
-            if body is None:
+            factory = _BODY_PAGE_FACTORY.get(key)
+
+            if factory is None:
                 raise PageError("Error al abrir la ventana. Inténtalo más tarde.")
 
-            body = body()
-            title = self._parse_title(key)[1]
-            page = Page(title, body)
-            page.close_requested.connect(lambda: self._close_page(key))
+            title = data.get('name') if data else self._parse_title(key)[1]
+
+            body = factory(data) if data is not None else factory()
+            page = Page(title, body, page_key)
 
         if page in self._history:
             self._history.remove(page)
 
-        self._activate(key, page)
+        self._activate(page_key, page)
 
 
     def _close_page(self, key: str):
@@ -170,12 +154,4 @@ class PageManager():
         if len(parts) != 2:
             raise PageError("Error al abrir la ventana. Inténtalo más tarde.")
 
-        return parts[0], parts[1]
-
-
-
-            
-
-
-
-
+        return tuple(parts)

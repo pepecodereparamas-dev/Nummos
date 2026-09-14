@@ -17,6 +17,13 @@ def build_stylesheet(theme: dict) -> str:
         color: {theme['text']};
         border-radius: 6px;
     }}
+
+    QWidget#formCard {{
+        background-color: {theme['background']};
+        border: 2px solid {theme['border']};
+        border-radius: 12px;
+        padding: 24px;
+    }}
     
     QWidget#collapsible {{
         background-color: {theme['background']};
@@ -83,6 +90,31 @@ def build_stylesheet(theme: dict) -> str:
         color: {theme['text']};
     }}
 
+    QLabel#hint {{
+        color: gray; 
+        font-size: 11px;
+    }}
+
+    QDialog#loginForm {{
+        background-color: transparent;
+    }}
+
+    QLabel#loginTitle {{
+        background-color: transparent;
+        font-size: 34px;
+        font-weight: 600;
+        color: {theme['text']};
+    }}
+
+    QLabel#loginLabel {{
+        background: rgba(255, 255, 255, 100);
+        border: 1px solid rgba(255, 255, 255, 50);
+        font-size: 20px;
+        font-weight: 400;
+        color: {theme['text']};
+        border-radius: 6px;
+    }}
+
     QLineEdit, QComboBox {{
         background-color: {theme['surface']};
         border: 1px solid {theme['border']};
@@ -110,6 +142,22 @@ def build_stylesheet(theme: dict) -> str:
         background-color: {theme['accent_pressed']};
     }}
 
+    QPushButton#loginButton {{
+        background: rgba(255, 255, 255, 25);
+        border: 1px solid rgba(255, 255, 255, 50);
+        border-radius: 8px;
+        color: white;
+        padding: 6px 16px;
+    }}
+
+    QPushButton#loginButton:hover {{
+        background: rgba(255, 255, 255, 45);
+    }}
+
+    QPushButton#loginButton:pressed {{
+        background: rgba(255, 255, 255, 100);
+    }}
+        
     QToolButton {{
         background-color: transparent;
         border: none;
@@ -165,14 +213,33 @@ def build_stylesheet(theme: dict) -> str:
     }}
 
     QPushButton#topBarBtn:hover {{
-            background-color: {theme['accent_hover']};
-            color: {theme['warning_text']};
-        }}
+        background-color: {theme['accent_hover']};
+        color: {theme['warning_text']};
+    }}
 
     QPushButton#topBarBtn:pressed {{
-            background-color: {theme['accent_pressed']};
-            color: {theme['warning_text']};
-        }}
+        background-color: {theme['accent_pressed']};
+        color: {theme['warning_text']};
+    }}
+
+    QPushButton:disabled {{
+        background-color: {theme['sidebar_bg']};
+        color: {theme['warning_text']};
+    }}
+    QLabel#passwordLabel {{
+        max-width: 60px;
+        min-width: 60px;
+    }}
+
+    QLineEdit#passwordInput, QLineEdit#clientSelect {{
+        max-width: 350px;
+        min-width: 350px;
+    }}
+
+    QPushButton#savePasswordBtn, QPushButton#clientSelectBtn {{
+        max-width: 65px;
+        min-width: 65px;
+    }}
 
     QLabel#tableTitle {{
         font-size: 15px;
@@ -182,7 +249,7 @@ def build_stylesheet(theme: dict) -> str:
         padding: 4px 8px;
     }}
 
-    QTableWidget#dataTable {{
+    QTableWidget#dataTable, QTableView#dataTable {{
         background-color: {theme['surface']};
         border: 1px solid {theme['border']};
         border-radius: 10px;
@@ -190,12 +257,12 @@ def build_stylesheet(theme: dict) -> str:
         font-size: 13px;
     }}
 
-    QTableWidget#dataTable::item {{
+    QTableWidget#dataTable::item, QTableView#dataTable::item {{
         padding: 6px 8px;
         border-radius: 6px;
     }}
 
-    QTableWidget#dataTable::item:selected {{
+    QTableWidget#dataTable::item:selected, QTableView#dataTable::item:selected {{
         background-color: {theme['accent']};
         color: {theme['surface']};
     }}
@@ -243,8 +310,130 @@ def build_stylesheet(theme: dict) -> str:
         border-bottom-left-radius: 0px;
         border-bottom-right-radius: 0px;
     }}
-        
+
+    QComboBox {{
+        border: 1px solid #cccccc;
+        border-radius: 6px;
+        padding: 4px 8px;
+        background-color: white;
+    }}
+
+    QComboBox QAbstractItemView {{
+        background-color: {theme['surface']};
+        border: 1px solid {theme['border']};
+        border-radius: 8px;
+        outline: none;
+        selection-background-color: {theme['accent_pressed']};
+        selection-color: {theme['text']};
+        padding: 4px;
+    }}
+
+    QComboBox QAbstractItemView::item {{
+        padding: 6px 10px;
+        border-radius: 6px;
+        min-height: 24px;
+        color: {theme['text']};
+    }}
+
+    QComboBox QAbstractItemView::item:hover {{
+        background-color: {theme['accent']};
+    }}
+
+    QComboBox QAbstractItemView::item:pressed {{
+        background-color: {theme['accent_pressed']};
+    }}
+
+    QComboBox QAbstractItemView::item:selected {{
+        background-color: {theme['accent_pressed']};
+        border: 1px solid {theme['accent']};
+        border-radius: 6px;
+        color: {theme['warning_text']};
+    }}
+
+    QComboBox::drop-down {{
+        subcontrol-origin: padding;
+        subcontrol-position: top right;
+        width: 24px;
+        border: none;
+        background-color: transparent;
+    }}
+
+    QComboBox::down-arrow {{
+        image: url(front/assets/icons/down_arrow.png);
+        width: 10px;
+        height: 10px;
+    }}
+
+    QComboBox::down-arrow:on {{
+        image: url(front/assets/icons/left_arrow.png);
+        width: 10px;
+        height: 10px;
+    }}
+
+    QTextEdit {{
+        background-color: {theme['sidebar_bg']};
+        border-radius: 6px;
+    }}
+
+    QLineEdit {{
+        border-radius: 6px;
+    }}
+
+    QDoubleSpinBox {{
+        background-color: {theme['accent']};
+        color: {theme['warning_text']};
+    }}
+
     CollapsibleSection {{
         background-color: {theme['sidebar_bg']};
+    }}
+
+    QCalendarWidget QToolButton {{
+        background-color: transparent;
+        color: #4B6A88;
+    }}
+
+    QCalendarWidget QAbstractItemView:enabled {{
+        selection-background-color: #8FA7BB;
+        selection-color: #FAFBFB;
+    }}
+
+    QCalendarWidget QWidget#qt_calendar_navigationbar {{
+        background-color: #D4CEC0;
+    }}
+
+    QCalendarWidget QWidget {{
+        background-color: {theme['surface']};
+    }}
+
+    QCalendarWidget QToolButton {{
+        background-color: transparent;
+        color: {theme['text']};
+        font-weight: 600;
+    }}
+
+    QCalendarWidget QToolButton:hover {{
+        background-color: {theme['accent_hover']};
+        color: {theme['surface']};
+        border-radius: 6px;
+    }}
+
+    QCalendarWidget QWidget#qt_calendar_navigationbar {{
+        background-color: {theme['sidebar_bg']};
+    }}
+
+    QCalendarWidget QAbstractItemView:enabled {{
+        color: {theme['text']};
+        selection-background-color: {theme['border_focus']};
+        selection-color: {theme['surface']};
+    }}
+
+    QCalendarWidget QAbstractItemView:disabled {{
+        color: {theme['text_muted']};
+    }}
+
+    QCalendarWidget QTableView {{
+        border: 1px solid {theme['border']};
+        gridline-color: {theme['border']};
     }}
     """

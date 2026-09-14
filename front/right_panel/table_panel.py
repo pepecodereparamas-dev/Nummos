@@ -4,6 +4,7 @@ from PySide6.QtWidgets import (
 from PySide6.QtCore import Qt
 from front.right_panel.data_table import DataTable
 from front.right_panel.info_box import InfoBox
+from validation.tools import fmt_euro
 
 
 class TablePanel(QWidget):
@@ -30,12 +31,12 @@ class TablePanel(QWidget):
 
 ########################## EJEMPLOS, QUITAR Y VA DB #########################################
         self.pending_invoices.set_rows([
-            ("Reparamas C.B.", self.fmt_euro(650)), 
-            ("ExampleCustomer", self.fmt_euro(875.5) ), 
-            ("Soluciones Fersisa", self.fmt_euro(123.75)), 
-            ("GLS", self.fmt_euro(1570)),
-            ("Los Caserinos", self.fmt_euro(540.75)),
-            ("YaNoTengoMasEmpresas", self.fmt_euro(0.01))
+            ("Reparamas C.B.", fmt_euro(650)), 
+            ("ExampleCustomer", fmt_euro(875.5) ), 
+            ("Soluciones Fersisa", fmt_euro(123.75)), 
+            ("GLS", fmt_euro(1570)),
+            ("Los Caserinos", fmt_euro(540.75)),
+            ("YaNoTengoMasEmpresas", fmt_euro(0.01))
             ])
         self.upcoming_jobs.set_rows([
             ("Reparamas C.B.", "12/08/2026"), 
@@ -54,7 +55,7 @@ class TablePanel(QWidget):
         monthly_info = QLabel("En este mes...")
         monthly_info.setObjectName("title")
         monthly_info.setAlignment(Qt.AlignCenter)
-        invoicing_box = InfoBox("Facturación", self.fmt_euro(11259))
+        invoicing_box = InfoBox("Facturación", fmt_euro(11259))
         working_box = InfoBox("Trabajos\nRealizados", "45")
 
         info_layout.addWidget(monthly_info)
@@ -67,5 +68,4 @@ class TablePanel(QWidget):
         self.root_layout.addWidget(info_container, 28)
         self.root_layout.addWidget(table_container, 72)
 
-    def fmt_euro(self, cantidad: float) -> str:
-        return f"{cantidad:,.2f} €".replace(",", ".")
+    

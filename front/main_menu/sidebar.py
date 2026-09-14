@@ -1,5 +1,5 @@
 from PySide6.QtWidgets import QScrollArea, QWidget, QVBoxLayout, QLabel, QPushButton
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt
 from front.main_menu.collapsible_section import CollapsibleSection
 from front.contact_box import ContactBox
 from front.assets.texts import SIDEBAR_MENU, CONTACT_US, INSTRUCTIONS
@@ -52,7 +52,7 @@ class Sidebar(QScrollArea):
         contact_title.setObjectName("subtitle")
         contact_title.setAlignment(Qt.AlignCenter)
         layout.addWidget(contact_title)
-
+ 
         for icon, text in CONTACT_US.items():
                     contact_box = ContactBox(icon, text)
                     layout.addWidget(contact_box)

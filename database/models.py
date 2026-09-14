@@ -58,7 +58,9 @@ class Company(Base):
     email : Mapped[str] = mapped_column(String(50), nullable=False, unique=True)
     nif : Mapped[str] = mapped_column(String(9), nullable=False, unique=True)
 
-
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### MY COMPANY ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 class MyCompany(Company):
     __tablename__ = "my_company"
@@ -66,7 +68,9 @@ class MyCompany(Company):
     logo_dir : Mapped[str|None] = mapped_column(String(255), nullable=True)
     iban : Mapped[str|None] = mapped_column(String(255), nullable=True)
 
-
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### USER ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 class User(Base):
     __tablename__ = "users"
@@ -76,8 +80,12 @@ class User(Base):
     email : Mapped[str] = mapped_column(String(100), nullable=False)
     hashed_password : Mapped[str] = mapped_column(String(255), nullable=False)
     status : Mapped[bool] = mapped_column(Boolean, nullable=False)
+    failed_attempts : Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    locked_until : Mapped[datetime | None] = mapped_column(nullable=True)
 
-
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### CLIENT ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 class Client(Company):
     __tablename__ = "clients"
@@ -85,7 +93,11 @@ class Client(Company):
     notes : Mapped[str|None] = mapped_column(String(255), nullable=True)
 
     invoices : Mapped[list["Invoice"]] = relationship(back_populates="client")
+    jobs: Mapped[list["Job"]] = relationship(back_populates="client")
 
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### PRODUCT ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 
 class Product(Base):
@@ -95,7 +107,9 @@ class Product(Base):
     price: Mapped[float] = mapped_column(Float, nullable=False)
     description : Mapped[str|None] = mapped_column(String(255), nullable=True)
 
-
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### INVOICE ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 class Invoice(Base):
     __tablename__ = "invoices"
@@ -113,7 +127,9 @@ class Invoice(Base):
     items : Mapped[list["InvoiceItem"]] = relationship(back_populates="invoice")
     client : Mapped["Client"] = relationship(back_populates="invoices")
 
-
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### INVOICE ITEM ### 
+#---------------------------------------------------------------------------------------------------------------------#
 
 class InvoiceItem(Base):
     __tablename__ = "invoice_items"
@@ -127,3 +143,19 @@ class InvoiceItem(Base):
     
     invoice : Mapped["Invoice"] = relationship(back_populates="items")
     product : Mapped["Product"] = relationship() 
+
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### JOB ### 
+#---------------------------------------------------------------------------------------------------------------------#
+
+class Job(Base):
+    __tablename__ = "jobs"
+
+    id : Mapped[int] = mapped_column(primary_key=True)
+    date : Mapped[datetime] = mapped_column(Date, nullable=False)
+    budget: Mapped[float] = mapped_column(Float, nullable=True)
+    client_id : Mapped[int] = mapped_column(ForeignKey("clients.id"), nullable=False)
+    notes : Mapped[str|None] = mapped_column(String(255), nullable=True)
+    done: Mapped[bool] = mapped_column(Boolean, nullable=False)
+
+    client : Mapped["Client"] = relationship(back_populates="jobs")
