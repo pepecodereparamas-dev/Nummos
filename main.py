@@ -18,11 +18,12 @@ class App(QApplication):
         self.setStyleSheet(build_stylesheet(ROLES))
         self.can_start = True
 
-
         self._back()
         self._front()
         self._connect()
         self._start()
+
+        self.router.logout.connect(self._restart)
 
 
     def _back(self):
@@ -47,8 +48,13 @@ class App(QApplication):
     def _start(self):
         if not Session().is_logged_in():
             self.logo.show()
-            QTimer.singleShot(500, lambda: self.logo.start_animation(15))
+            QTimer.singleShot(1000, lambda: self.logo.start_animation(15))
             QTimer.singleShot(1500, self._show_login)
+
+
+    def _restart(self):
+        self.main_window.hide()
+        self._start()
 
 
     def _show_login(self):

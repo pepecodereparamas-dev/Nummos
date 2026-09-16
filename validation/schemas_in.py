@@ -1,5 +1,7 @@
-from pydantic import BaseModel, Field, EmailStr, PastDatetime, FutureDatetime, field_validator, PositiveFloat
-from database.models import InvoiceStatus, AutonomousCommunity
+from pydantic import (
+    BaseModel, Field, EmailStr, field_validator, PositiveFloat, AwareDatetime
+    )
+from database.models import InvoiceStatus, AutonomousCommunity, PaymentMethod
 from schwifty import IBAN
 from datetime import date as date_type
 from typing import Annotated
@@ -9,6 +11,13 @@ from pydantic import AfterValidator
 def _not_in_the_past(value: date_type) -> date_type:
     if value < date_type.today():
         raise ValueError("La fecha debe ser hoy o una fecha futura")
+
+    return value
+
+
+def _not_in_the_future(value: date_type) -> date_type:
+    if value > date_type.today():
+        raise ValueError("La fecha debe ser hoy o una fecha pasada")
     return value
 
 TodayOrFutureDate = Annotated[date_type, AfterValidator(_not_in_the_past)]
@@ -96,12 +105,14 @@ class InvoiceItemIN(BaseModel):
 
 class InvoiceIN(BaseModel):
     
-    invoice_number: str = Field(pattern=r"^F\d{9}$")
+    invoice_number: str|None = None
     client_id: int
-    date: PastDatetime
-    due_date: FutureDatetime
+    date: TodayOrFutureDate
+    due_date: TodayOrFutureDate|None = None
     subtotal: float
     iva: float
+    discount: float | None = None
+    payment_method: PaymentMethod
     total: float
     status: InvoiceStatus|None = InvoiceStatus.ALBARAN
     items: list[InvoiceItemIN]
@@ -116,3 +127,12 @@ class JobIN(BaseModel):
     budget: float | None = None
     notes: str | None = ""
     done: bool = False
+
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### OPERATION ### 
+#---------------------------------------------------------------------------------------------------------------------#
+
+class OperationIN(BaseModel):
+    date: AwareDatetime
+    user_id: int
+    description: dict

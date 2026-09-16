@@ -102,3 +102,15 @@ class JobOUT(BaseModel):
     budget: float|None
     notes: str|None
     done: bool
+
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### OPERATION ### 
+#---------------------------------------------------------------------------------------------------------------------#
+
+class OperationOUT(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    date: datetime
+    user_id: int
+    description: dict

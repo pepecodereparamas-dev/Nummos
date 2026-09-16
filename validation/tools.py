@@ -7,7 +7,7 @@ def clear_data(data: dict) -> dict:
     result = {}
 
     for k, v in data.items():
-        if not v:
+        if v is None or v == "":
             result[k] = None
 
         elif isinstance(v, str):
@@ -37,9 +37,11 @@ def capitalize_dict(data: dict) -> dict:
     result = {}
 
     for k, v in data.items():
+
         if isinstance(v, str):
+
             match k:
-                case "N.I.F":
+                case "nif":
                     result[k] = v.upper()
 
                 case "name" | "street" | "city":
@@ -50,6 +52,7 @@ def capitalize_dict(data: dict) -> dict:
 
                 case _:
                     result[k] = v.capitalize()
+
         else:
             result[k] = v
 

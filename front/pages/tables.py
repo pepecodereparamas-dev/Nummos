@@ -1,11 +1,13 @@
-from PySide6.QtCore import QAbstractTableModel, Qt, QModelIndex, Signal, QDate
+from PySide6.QtCore import QAbstractTableModel, Qt, QModelIndex, Signal
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
-    QPushButton, QTableView, QAbstractItemView, QHeaderView
+    QPushButton, QTableView, QAbstractItemView, QHeaderView,
+    QDialog, QLabel, QSpinBox, QFormLayout
 )
 from src.router import Router, Message
-from database.models import Client, Product, User, Job
+from database.models import Client, Product, User, Job, Operation
 from front.assets.texts import SQLITE_MODEL
+from front.small_widgets import Pricer
 
 ######################################CLIENT TABLE MODEL AND PAGE######################################
 
@@ -86,7 +88,7 @@ class BaseTableModel(QAbstractTableModel):
 
     def set_items(self, items: list[dict]):
         self.beginResetModel()
-        self._items = items
+        self._items = [self._clear_nones(item) for item in items]
         self.endResetModel()
 
 
@@ -117,9 +119,15 @@ class BaseTableModel(QAbstractTableModel):
         return str(section + 1)
 
 
-
     def item_at(self, row: int) -> dict:
         return self._items[row]
+
+
+    @staticmethod
+    def _clear_nones(data: dict) -> dict:
+        return {
+            k: ("" if v is None else v) for k, v in data.items()
+        }
 
 #####################################################################################
 #############################CLIENT TABLE############################################
@@ -277,3 +285,213 @@ class PendingJobsPage(BasePage):
 
         if done:
             self._refresh()
+
+#####################################################################################
+#############################OPERATION TABLE#########################################
+#####################################################################################
+
+class OperationTableModel(BaseTableModel):
+    COLUMNS = ["date", "user_id", "description"]
+    HEADERS = ["Fecha", "Usuario.id", "Descripción"]
+
+
+
+class OperationsPage(BasePage):    
+    model = Operation
+    model_cls = OperationTableModel
+
+#####################################################################################
+#############################INVOICE ITEMS TABLE#####################################
+#####################################################################################
+
+class InvoiceItemsTableModel(QAbstractTableModel):
+
+    COLUMNS = ["product_name", "quantity", "unit_price", "total", "actions"]
+    HEADERS = ["Producto", "Cantidad", "Precio", "Total", ""]
+    CENTERED_COLUMNS = {"unit_price", "total"}
+
+    def __init__(self):
+        super().__init__()
+        self._items: list[dict] = []
+
+
+    def rowCount(self, parent=QModelIndex()):
+        return len(self._items)
+
+
+    def columnCount(self, parent=QModelIndex()):
+        return len(self.COLUMNS)
+
+
+    def data(self, index, role=Qt.DisplayRole):
+        if not index.isValid():
+            return None
+
+        item = self._items[index.row()]
+        field = self.COLUMNS[index.column()]
+
+        if role == Qt.DisplayRole:
+            return str(item.get(field, ""))
+
+        if role == Qt.TextAlignmentRole and field in self.CENTERED_COLUMNS:
+            return Qt.AlignmentFlag.AlignCenter
+
+        return None
+
+
+    def headerData(self, section, orientation, role=Qt.DisplayRole):
+        if role != Qt.DisplayRole:
+            return None
+
+        if orientation == Qt.Horizontal:
+            return self.HEADERS[section]
+
+        return str(section + 1)
+
+
+    def add_item(self, item: dict):
+        row = len(self._items)
+        self.beginInsertRows(QModelIndex(), row, row)
+        self._items.append(item)
+        self.endInsertRows()
+
+
+    def remove_item(self, row: int):
+        if not (0 <= row < len(self._items)):
+            return
+
+        self.beginRemoveRows(QModelIndex(), row, row)
+        self._items.pop(row)
+        self.endRemoveRows()
+
+
+    def items(self) -> list[dict]:
+        return list(self._items)
+
+
+    def update_item(self, row: int, values: dict):
+        if not (0 <= row < len(self._items)):
+            return
+
+        self._items[row].update(values)
+
+        top_left = self.index(row, 0)
+        bottom_right = self.index(row, self.columnCount() - 1)
+        self.dataChanged.emit(top_left, bottom_right)
+
+
+    def item_at(self, row: int) -> dict:
+        return self._items[row]
+
+
+
+class InvoiceItemDetailDialog(QDialog):
+
+    def __init__(self, item: dict, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Detalle del producto")
+        self.setFixedSize(320, 220)
+        self.item = item
+
+        self.deleted = False
+        self._editing = False
+
+        self._create()
+        self._connect()
+        self._build()
+
+
+    def _create(self):
+        self.product_label = QLabel(self.item["product_name"])
+
+        self.quantity_input = QSpinBox()
+        self.quantity_input.setMinimum(1)
+        self.quantity_input.setMaximum(999999)
+        self.quantity_input.setValue(self.item["quantity"])
+        self.quantity_input.setEnabled(False)
+
+        self.unit_price_input = Pricer()
+        self.unit_price_input.setValue(self.item["unit_price"])
+        self.unit_price_input.setEnabled(False)
+
+        self.product_layout = QHBoxLayout()
+        self.quantity_layout = QHBoxLayout()
+        self.price_layout = QHBoxLayout()
+        self.form_layout = QFormLayout()
+        self.actions_layout = QHBoxLayout()
+        self.root_layout = QVBoxLayout(self)
+
+        self.edit_button = QPushButton("Editar")
+        self.edit_button.setObjectName("topBarBtn")
+
+        self.remove_button = QPushButton("Quitar")
+        self.remove_button.setObjectName("warning")
+
+
+    def _build(self):
+        for layout, items in zip(
+            (
+                self.product_layout, self.quantity_layout, self.price_layout
+            ), 
+            (
+                ("Producto", self.product_label),
+                ("Cantidad", self.quantity_input),
+                ("Precio", self.unit_price_input)
+            )
+        ):
+            layout.setContentsMargins(2, 2, 2, 2)
+            layout.setSpacing(4)
+            label = items[0]
+            widget = items[1]
+
+            self._make_row(layout, label, widget)
+            self.form_layout.addRow(layout)
+
+        self.actions_layout.addWidget(self.edit_button)
+        self.actions_layout.addStretch()
+        self.actions_layout.addWidget(self.remove_button)
+
+        self.root_layout.addLayout(self.form_layout)
+        self.root_layout.addLayout(self.actions_layout)
+
+
+    def _connect(self):
+        self.edit_button.clicked.connect(self._on_edit_or_save)
+        self.remove_button.clicked.connect(self._on_remove)
+
+        
+    @staticmethod
+    def _make_row(layout: QHBoxLayout, label: str, widget: QWidget):
+        layout.addWidget(QLabel(f"{label}"))
+        layout.addStretch()
+        layout.addWidget(widget)
+
+
+    def _on_edit_or_save(self):
+        if self._editing:
+            self._editing = False
+            self.quantity_input.setEnabled(False)
+            self.unit_price_input.setEnabled(False)
+            self.accept()
+
+        else:
+            self._editing = True
+            self.edit_button.setText("Guardar")
+            self.quantity_input.setEnabled(True)
+            self.unit_price_input.setEnabled(True)
+
+
+    def _on_remove(self):
+        self.deleted = True
+        self.accept()
+
+
+    def get_values(self) -> dict:
+        quantity = self.quantity_input.value()
+        unit_price = self.unit_price_input.value()
+
+        return {
+            "quantity": quantity,
+            "unit_price": unit_price,
+            "total": round(quantity * unit_price, 2),
+        }

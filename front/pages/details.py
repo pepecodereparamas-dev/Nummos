@@ -1,21 +1,25 @@
 import enum
-from PySide6.QtCore import Slot, QDate, QLocale
+import json
+from PySide6.QtCore import QDate
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, 
     QFormLayout, QLineEdit, QComboBox, 
-    QPushButton, QMessageBox, QDateEdit,
-    QLabel, QDoubleSpinBox, QTextEdit
+    QPushButton, QMessageBox, QLabel, 
+    QTextEdit, QDialog
 )
+from front.small_widgets import Calendar, Pricer
 from front.assets.texts import FIELDS_ES, SQLITE_MODEL, PYDANTIC_SCHEMA
 from src.router import Router, Message
 from validation.schemas_out import (
     ClientOUT, ProductOUT, 
-    UserOUT, MyCompanyOUT, JobOUT
+    UserOUT, MyCompanyOUT, 
+    JobOUT, OperationOUT
     )
 from database.models import (
-    Client, Product, User, MyCompany, Job
+    Client, Product, User, MyCompany, Job, Operation
     )
-from front.pages.small import RelationSelector, ClientSmallPage
+from front.pages.small import RelationSelector, ClientSmallPage, DangerConfirmDialog
 
 
 class BaseDetailPage(QWidget):
@@ -151,7 +155,7 @@ class BaseDetailPage(QWidget):
                 self.form_layout.addRow(label, input_field)
 
 
-    def _create_input_for_field(self, field: str) -> QComboBox|QLineEdit|QDateEdit|QDoubleSpinBox|RelationSelector|QTextEdit:
+    def _create_input_for_field(self, field: str) -> QComboBox|QLineEdit|Calendar|Pricer|RelationSelector|QTextEdit:
         enum_type = self._get_enum_type(field)
         value = self.item_data.get(field, "")
 
@@ -192,8 +196,19 @@ class BaseDetailPage(QWidget):
 
 
     def _build_box_text(self, value):
-        input_field = QTextEdit(value or "")
+        if isinstance(value, dict):
+            value = json.dumps(value, indent=4, ensure_ascii=False)
+
+        input_field = QTextEdit()
+        input_field.setPlainText(value)
         input_field.setEnabled(self._editing)
+
+        font = QFont("Consolas", 10)
+        font.setStyleHint(QFont.Monospace)
+        input_field.setFont(font)
+
+        input_field.setLineWrapMode(QTextEdit.WidgetWidth)
+
         return input_field
 
 
@@ -226,14 +241,12 @@ class BaseDetailPage(QWidget):
         if self.schema is UserOUT:
             return "Activo" if field else "Inactivo"
 
-        if self.schema is JobOUT:
+        elif self.schema is JobOUT:
             return "Completado" if field else "Pendiente"
 
 
-    def _build_date_field(self, value) -> QDateEdit:
-        date_edit = QDateEdit()
-        date_edit.setCalendarPopup(True)
-        date_edit.setDisplayFormat("dd/MM/yyyy")
+    def _build_date_field(self, value) -> Calendar:
+        date_edit = Calendar()
 
         if value:
             day = value.split("T")[0] if isinstance(value, str) else value
@@ -251,7 +264,7 @@ class BaseDetailPage(QWidget):
 
         for input_field in self._inputs.values():
 
-            if isinstance(input_field, (QComboBox, QDateEdit, RelationSelector, QDoubleSpinBox, QTextEdit)):
+            if isinstance(input_field, (QComboBox, Calendar, RelationSelector, Pricer, QTextEdit)):
                 input_field.setEnabled(editing)
 
             else:
@@ -270,10 +283,10 @@ class BaseDetailPage(QWidget):
                 case QComboBox():
                     updated_data[field] = input_field.currentData().name
 
-                case QDateEdit():
+                case Calendar():
                     updated_data[field] = input_field.date().toPython()
 
-                case QDoubleSpinBox():
+                case Pricer():
                     updated_data[field] = input_field.value()
 
                 case RelationSelector():
@@ -289,18 +302,12 @@ class BaseDetailPage(QWidget):
         return updated_data
 
 
-    def _build_numeric_field(self, value) -> QDoubleSpinBox:
-        spin_box = QDoubleSpinBox()
-        spin_box.setDecimals(2)
-        spin_box.setMinimum(0.00)
-        spin_box.setMaximum(999999999.99)
-        spin_box.setSuffix(" €")
-        spin_box.setLocale(QLocale(QLocale.English, QLocale.UnitedStates))
-        spin_box.setMaximumWidth(120)
-        spin_box.setEnabled(False)
-
-        if value not in (None, ""):
-            spin_box.setValue(float(value))
+    def _build_numeric_field(self, value) -> Pricer:
+        spin_box = Pricer()
+        spin_box.setEnabled(self._editing)
+        spin_box.setValue(
+            value if isinstance(value, float) else 0.00
+            )
 
         return spin_box
 
@@ -323,13 +330,13 @@ class BaseDetailPage(QWidget):
             if isinstance(input_field, QComboBox):
                 input_field.setCurrentText(str(original_value))
 
-            elif isinstance(input_field, QDateEdit):
+            elif isinstance(input_field, Calendar):
                 day = original_value.split("T")[0] if isinstance(original_value, str) else original_value
                 qdate = QDate.fromString(day, "yyyy-MM-dd")
                 if qdate.isValid():
                     input_field.setDate(qdate)
 
-            elif isinstance(input_field, QDoubleSpinBox):
+            elif isinstance(input_field, Pricer):
                 input_field.setValue(float(original_value) if original_value not in (None, "") else 0.0)
 
             elif isinstance(input_field, RelationSelector):
@@ -341,13 +348,19 @@ class BaseDetailPage(QWidget):
         self._set_editing(False)
 
     def _on_delete(self):
-        answer = QMessageBox.question(
-            self, "Confirmar borrado",
-            self.confirm_delete_text,
-            QMessageBox.Yes | QMessageBox.No
-        )
+        answer = QMessageBox(self)
+        answer.setIcon(QMessageBox.Icon.Question)
+        answer.setWindowTitle("Confirmar borrado")
+        answer.setText(self.confirm_delete_text)
 
-        if answer == QMessageBox.Yes:
+        si_btn = answer.addButton("Sí", QMessageBox.ButtonRole.YesRole)
+        no_btn = answer.addButton("No", QMessageBox.ButtonRole.NoRole)
+        answer.setDefaultButton(no_btn)
+
+        answer.exec()
+        clicked_button = answer.clickedButton()
+
+        if clicked_button == si_btn:
             self.router.handle(Message(instruction=self.delete_instruction, data=self.item_id, model=self.model))
 
 #---------------------------------------------------------------------------------------------------------------------#
@@ -367,11 +380,12 @@ class ClientDetailPage(BaseDetailPage):
 class ProductDetailPage(BaseDetailPage):
     model = Product
     schema = ProductOUT
+    NUMERIC_FIELDS = {"price"}
     TEXT_FIELDS = {"description"}
 
     def _collect_updated_data(self) -> dict:
         updated_data = super()._collect_updated_data()
-        updated_data["price"] = float(updated_data["price"].replace(",", "."))
+        updated_data["price"] = updated_data["price"]
 
         return updated_data
 
@@ -383,6 +397,31 @@ class UserDetailPage(BaseDetailPage):
     model = User
     schema = UserOUT
     editable = False
+    deletable = False
+
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### MY USER ### 
+#---------------------------------------------------------------------------------------------------------------------#
+
+class MyUserDetailPage(BaseDetailPage):
+    model = User
+    schema = UserOUT
+    editable = True
+    deletable = True
+
+
+    def _on_delete(self):
+        dialog = DangerConfirmDialog(self)
+        
+        if dialog.exec() == QDialog.Accepted:
+            print("eliminado mi usuario")
+            '''self.router.handle(
+                Message(
+                    instruction=self.delete_instruction, 
+                    data=self.item_id, 
+                    model=self.model
+                )
+            )'''
 
 #---------------------------------------------------------------------------------------------------------------------#
                                             ### MY COMPANY ### 
@@ -406,3 +445,15 @@ class JobDetailPage(BaseDetailPage):
     NUMERIC_FIELDS = {"budget"}
     GROUPED_ROWS = [("date", "budget")]
     TEXT_FIELDS = {"notes"}
+
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### OPERATIONS ### 
+#---------------------------------------------------------------------------------------------------------------------#
+
+class OperationDetailPage(BaseDetailPage):
+    model = Operation
+    schema = OperationOUT
+    deletable = False
+    editable = False
+    EXCLUDED_FIELDS = {"id" ,"date", "user_id"}
+    TEXT_FIELDS = {"description"}

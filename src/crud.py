@@ -6,7 +6,7 @@ from src.errors import DatabaseError, NotFoundError
 from database.models import Client
 
 
-def create(data: dict, model: type[SQLITE_MODEL]) -> None:
+def create(data: dict, model: type[SQLITE_MODEL]) -> SQLITE_MODEL|None:
 
     with get_db() as db:
         model_db = model(**data)
@@ -20,6 +20,7 @@ def create(data: dict, model: type[SQLITE_MODEL]) -> None:
             raise DatabaseError(e)
 
         db.refresh(model_db)
+        return model_db
 
 
 def read_one(model: type[SQLITE_MODEL], id: int) -> SQLITE_MODEL:
@@ -46,10 +47,20 @@ def read_all(model: type[SQLITE_MODEL]) -> list[SQLITE_MODEL]:
         return query.all()
 
 
-def read_by_field(model: type[SQLITE_MODEL], field: str, value) -> SQLITE_MODEL | None:
-
+def read_by_field(field: str, model: type[SQLITE_MODEL], value) -> SQLITE_MODEL | None:
     with get_db() as db:
-        return db.query(model).filter(getattr(model, field) == value).first()
+        query = db.query(model)
+        model_field = getattr(model, field)
+
+        return query.filter(model_field == value).all()
+
+
+def read_one_by_field(field: str, model: type[SQLITE_MODEL], value) -> SQLITE_MODEL | None:
+    with get_db() as db:
+        query = db.query(model)
+        model_field = getattr(model, field)
+
+        return query.filter(model_field == value).first()
 
 
 def update(model: type[SQLITE_MODEL], id: int, fields: list[str], values: list[str]):
@@ -57,6 +68,9 @@ def update(model: type[SQLITE_MODEL], id: int, fields: list[str], values: list[s
     with get_db() as db:
 
         model_db = db.get(model, id)
+
+        if model_db is None:
+            raise DatabaseError(f"No existe {model.__name__} con id {id}")
 
         for f, v in zip(fields, values):
             setattr(model_db, f, v) 
@@ -71,13 +85,19 @@ def update(model: type[SQLITE_MODEL], id: int, fields: list[str], values: list[s
             raise DatabaseError(e)
 
         db.refresh(model_db)
+
+    return model_db
         
 
 def delete(model: type[SQLITE_MODEL], id: int):
 
     with get_db() as db:
 
-        model_db = read_one(model, id)
+        model_db = db.get(model, id)
+
+        if model_db is None:
+            raise DatabaseError(f"No existe {model.__name__} con id {id}")
+        
         db.delete(model_db)
 
         try:
@@ -86,6 +106,8 @@ def delete(model: type[SQLITE_MODEL], id: int):
         except SQLITE_ERRORS as e:
             db.rollback()
             raise DatabaseError(e)
+
+    return model_db
 
 
 def generic_search(model: type[SQLITE_MODEL], texto: str) -> list:

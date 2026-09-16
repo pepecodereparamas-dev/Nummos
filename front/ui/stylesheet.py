@@ -19,7 +19,7 @@ def build_stylesheet(theme: dict) -> str:
     }}
 
     QWidget#formCard {{
-        background-color: {theme['background']};
+        background-color: {theme['form_background']};
         border: 2px solid {theme['border']};
         border-radius: 12px;
         padding: 24px;
@@ -31,6 +31,22 @@ def build_stylesheet(theme: dict) -> str:
         border-top-right-radius: 0px;
         border-bottom-left-radius: 6px;
         border-bottom-right-radius: 6px;;
+    }}
+
+    QWidget#spacer {{
+        background-color: transparent;
+    }}
+
+    QCheckBox {{
+        background-color: transparent;
+    }}
+
+    QLabel {{
+        background-color: transparent;
+        color: {theme['text']};
+        font-size: 17px;
+        font-weight: 500;
+        padding: 2px 0px;
     }}
 
     QLabel#title {{
@@ -95,6 +111,54 @@ def build_stylesheet(theme: dict) -> str:
         font-size: 11px;
     }}
 
+    QTableWidget#dataTable::item, QTableView#dataTable::item {{
+        padding: 3px 6px;
+        border-radius: 6px;
+    }}
+
+    QToolButton#qtyStepBtn {{
+        background-color: {theme['surface']};
+        border: 1px solid {theme['border']};
+        border-radius: 6px;
+        color: {theme['border_focus']};
+        font-weight: 700;
+        padding: 2px 6px;
+        min-width: 20px;
+    }}
+
+    QToolButton#rowDeleteBtn {{
+        background-color: transparent;
+        border: none;
+        color: {theme['text_muted']};
+        font-size: 15px;
+        padding: 4px;
+    }}
+
+    QToolButton#rowDeleteBtn:hover {{
+        color: {theme['warning']};
+        background-color: transparent;
+    }}
+
+    QToolButton#rowDeleteBtn:pressed {{
+        color: {theme['warning_pressed']};
+    }}
+
+    QToolButton#qtyStepBtn:hover {{
+        background-color: {theme['border_focus']};
+        color: {theme['surface']};
+    }}
+
+    QToolButton#qtyStepBtn:pressed {{
+        background-color: {theme['accent_pressed']};
+        color: {theme['surface']};
+    }}
+
+    QToolButton#qtyStepBtn:disabled {{
+        background-color: {theme['sidebar_bg']};
+        color: {theme['text_muted']};
+        border-color: {theme['sidebar_bg']};
+    }}
+
     QDialog#loginForm {{
         background-color: transparent;
     }}
@@ -115,6 +179,13 @@ def build_stylesheet(theme: dict) -> str:
         border-radius: 6px;
     }}
 
+    QLabel#loggedUser {{
+        background-color: transparent;
+        font-size: 20px;
+        font-weight: 600;
+        color: {theme['text']};
+    }}
+
     QLineEdit, QComboBox {{
         background-color: {theme['surface']};
         border: 1px solid {theme['border']};
@@ -128,7 +199,7 @@ def build_stylesheet(theme: dict) -> str:
         background-color: {theme['accent']};
         color: {theme['surface']};
         border: none;
-        border-radius: 12px;
+        border-radius: 10px;
         padding: 14px 24px;
         font-size: 14px;
         font-weight: 600;
@@ -226,6 +297,7 @@ def build_stylesheet(theme: dict) -> str:
         background-color: {theme['sidebar_bg']};
         color: {theme['warning_text']};
     }}
+
     QLabel#passwordLabel {{
         max-width: 60px;
         min-width: 60px;
@@ -247,6 +319,11 @@ def build_stylesheet(theme: dict) -> str:
         border-radius: 10px;
         color: {theme['text']};
         padding: 4px 8px;
+    }}
+
+    QLabel[inactive="true"] {{
+        color: {theme['text_muted']};
+        text-decoration: line-through;
     }}
 
     QTableWidget#dataTable, QTableView#dataTable {{
@@ -305,6 +382,13 @@ def build_stylesheet(theme: dict) -> str:
     
     QToolButton {{
         background-color: {theme['sidebar_bg']};
+        border-top-left-radius: 6px;
+        border-top-right-radius: 6px;
+        border-bottom-left-radius: 6px;
+        border-bottom-right-radius: 6px;
+    }}
+
+    QToolButton:checked {{
         border-top-left-radius: 6px;
         border-top-right-radius: 6px;
         border-bottom-left-radius: 0px;
@@ -436,4 +520,9 @@ def build_stylesheet(theme: dict) -> str:
         border: 1px solid {theme['border']};
         gridline-color: {theme['border']};
     }}
+
+    QDateEdit:disabled {{
+            background-color: {theme['sidebar_bg']};
+            color: {theme['warning_text']};
+        }}
     """

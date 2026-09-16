@@ -1,5 +1,11 @@
-from database.models import Client, User, Product, MyCompany, Invoice, Job
-from validation.schemas_out import ClientOUT, UserOUT, ProductOUT, MyCompanyOUT, InvoiceOUT, JobOUT
+from database.models import (
+    Client, User, Product, MyCompany, 
+    Invoice, Job, Operation)
+
+from validation.schemas_out import (
+    ClientOUT, UserOUT, ProductOUT, MyCompanyOUT, 
+    InvoiceOUT, JobOUT, OperationOUT
+    )
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.exc import (
     IntegrityError, DataError, OperationalError, SQLAlchemyError
@@ -58,19 +64,20 @@ FIELDS_ES = {
     "budget": "Presupuesto",
     "done": "Completado",
     "date": "Fecha",
-    "client": "Cliente"
+    "client": "Cliente",
+    "client_id": "Cliente"
 }
 
 
 
 SIDEBAR_MENU = {
     "Mi Empresa": [
-        "Mis datos"
+        "Mis datos",
+        "Historial de operaciones"
     ],
     "Albaranes": [
         "Nuevo albarán",
-        "Ver albaranes",
-        "Facturar albarán"
+        "Ver albaranes"
     ],
     "Facturación": [
         "Ver facturas",
@@ -102,9 +109,9 @@ SIDEBAR_MENU = {
 
 INSTRUCTIONS = {
     "Mi Empresa::Mis datos": "my_company_check",
+    "Mi Empresa::Historial de operaciones": "open_page",
     "Albaranes::Nuevo albarán": "open_page",
     "Albaranes::Ver albaranes": "open_page",
-    "Albaranes::Facturar albarán": "invoice_delivery_note",
     "Facturación::Ver facturas": "view_invoices",
     "Facturación::Facturas pendientes": "view_pending_invoices",
     "Clientes::Nuevo cliente": "open_page",
@@ -113,15 +120,18 @@ INSTRUCTIONS = {
     "Productos::Ver productos": "open_page",
     "Usuarios::Nuevo usuario": "open_page",
     "Usuarios::Ver usuarios": "open_page",
-    "Usuarios::Mi usuario": "view_my_user_data",
+    "Usuarios::Mi usuario": "open_page",
     "Trabajos::Nuevo trabajo": "open_page",
     "Trabajos::Trabajos pendientes": "open_page",
     "Ajustes::Tema": "change_theme",
     "Ajustes::Preferencias": "change_preferences"
 }
 
-PASSWORD_HINT = """La contraseña debe tener al menos: 8 caracteres, una mayúscula, una minúscula, un número y un carácter especial."""
+PASSWORD_HINT = """La contraseña debe tener al menos:\n8 caracteres, una mayúscula, una minúscula, un número y un carácter especial."""
 
+DANGER_CONFIRM_DIALOG = """<b>¡Atención!</b> Esta acción es peligrosa e irreversible.<br>
+Al eliminar tu usuario perderás todo tipo de acceso al programa.<br>
+¿Desea continuar?"""
 
 CONTACT_US = {
     "front/assets/icons/whatsapp_icon.png" : "684 63 44 11",
@@ -135,11 +145,12 @@ MODEL_TO_SCHEMA = {
     Product: ProductOUT,
     MyCompany: MyCompanyOUT,
     Invoice: InvoiceOUT,
-    Job: JobOUT
+    Job: JobOUT,
+    Operation: OperationOUT
 }
 
 
 
 SQLITE_ERRORS = (IntegrityError, DataError, OperationalError, SQLAlchemyError)
 SQLITE_MODEL = TypeVar("SQLAlchemyModel", bound=DeclarativeBase)
-PYDANTIC_SCHEMA = TypeVar("PydanticOUT", bound=BaseModel)
+PYDANTIC_SCHEMA = TypeVar("Pydantic", bound=BaseModel)

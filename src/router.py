@@ -8,6 +8,7 @@ class Message():
     instruction: str
     data: str|dict|None = None
     model: SQLITE_MODEL|None = None
+    value: object|None = None
 
 
 class Router(QObject):
@@ -19,7 +20,7 @@ class Router(QObject):
     ok = Signal(str, str)
     error = Signal(str, str)
 
-    # Success
+    #Success
     created = Signal(str)
     updated = Signal(int, object)
     deleted = Signal(int)
@@ -38,9 +39,12 @@ class Router(QObject):
     login_ok = Signal(dict)
 
     #Others
-    items_loaded = Signal(list, type)
+    items_loaded = Signal(list, object)
     my_company_check = Signal(str)
     selected = Signal(dict, object)
+    refresh = Signal()
+    logout = Signal()
+    log_operation = Signal(dict, object)
  
     
     _instance = None
@@ -48,7 +52,8 @@ class Router(QObject):
     # (data, model) -> emit(data, model)
     _DATA_MODEL_SIGNALS = (
         "create", "search", "update", "delete", "items_loaded", 
-        "details", "selected", "updated", "login", "register_user"
+        "details", "selected", "updated", "login", "register_user",
+        "log_operation"
         )
     # (model) -> emit(model)
     _MODEL_ONLY_SIGNALS = ("load",)
@@ -56,6 +61,8 @@ class Router(QObject):
     _INSTRUCTION_DATA_SIGNALS = ("ok", "error")
     # (data) -> emit(data or None)
     _SINGLE_ARG_SIGNALS = ("created", "deleted", "open_page", "login_ok")
+    # No data
+    _NO_ARG_SIGNALS = ("refresh", "logout")
 
     def __new__(cls, *args, **kwargs):
         if cls._instance is None:
@@ -80,20 +87,22 @@ class Router(QObject):
         if instruction not in self._instructions:
             raise ValueError(f"Instruction '{instruction}' is not a valid instruction.")
 
-        signal = getattr(self, instruction)
+        signal: Signal = getattr(self, instruction)
 
-        match instruction:
-            case i if i in self._MODEL_ONLY_SIGNALS:
-                signal.emit(message.model)
+        if instruction in self._MODEL_ONLY_SIGNALS:
+            signal.emit(message.model)
 
-            case i if i in self._DATA_MODEL_SIGNALS:
-                signal.emit(message.data, message.model)
+        elif instruction in self._DATA_MODEL_SIGNALS:
+            signal.emit(message.data, message.model)
 
-            case i if i in self._INSTRUCTION_DATA_SIGNALS:
-                signal.emit(message.instruction, message.data or None)
+        elif instruction in self._INSTRUCTION_DATA_SIGNALS:
+            signal.emit(message.instruction, message.data or None)
 
-            case _:
-                signal.emit(message.data or None)
+        elif instruction in self._NO_ARG_SIGNALS:
+            signal.emit()
+
+        else:
+            signal.emit(message.data or None)
 
 
     @Slot(Message)

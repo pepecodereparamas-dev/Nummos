@@ -1,17 +1,23 @@
 from PySide6.QtWidgets import (
     QWidget, QFormLayout, QVBoxLayout, QHBoxLayout, 
     QComboBox, QSizePolicy, QTextEdit, QLineEdit, 
-    QLabel, QPushButton, QMessageBox, QDoubleSpinBox,
-    QFileDialog, QDateEdit, QCalendarWidget
+    QLabel, QPushButton, QMessageBox, QFileDialog,
+    QCheckBox, QSpinBox, QAbstractSpinBox
 )
-from PySide6.QtCore import QLocale, QDate, Qt
+from front.main_widgets import InvoiceItemsField
+from front.small_widgets import Calendar, Pricer
+from PySide6.QtCore import Qt
 from pydantic import ValidationError
-from database.models import AutonomousCommunity
-from validation.tools import clear_data, validation_error_report
+from database.models import AutonomousCommunity, PaymentMethod, InvoiceStatus
+from validation.tools import clear_data, validation_error_report, fmt_euro
 from src.auth.security import random_pwd, hash_pwd, is_valid_password
 from front.assets.texts import FIELDS_ES, PASSWORD_HINT
-from database.models import Client, Product, User, MyCompany, Job
-from validation.schemas_in import ClientIN, ProductIN, UserIN, MyCompanyIN, JobIN
+from database.models import (
+    Client, Product, User, MyCompany, Job, Invoice
+    )
+from validation.schemas_in import (
+    ClientIN, ProductIN, UserIN, MyCompanyIN, JobIN, InvoiceIN
+    )
 from front.pages.small import ClientSmallPage, RelationSelector
 from src.router import Router, Message
 
@@ -21,6 +27,7 @@ class BaseForm(QWidget):
     schema = None
     model = None
     instruction = "create"
+    form_size: tuple[int]|None = None  #--> (width, height)
 
     def __init__(self):
         super().__init__()
@@ -50,6 +57,10 @@ class BaseForm(QWidget):
         self.bottom_layout.addWidget(self.save_button)
         self.root_layout.addLayout(self.bottom_layout)
 
+        if self.form_size is not None:
+            self.form_container.setFixedSize(*self.form_size)
+            self.root_layout.setAlignment(self.form_container, Qt.AlignmentFlag.AlignHCenter)
+
         self.save_button.clicked.connect(self._on_save_clicked)
 
 
@@ -59,7 +70,20 @@ class BaseForm(QWidget):
 
         for label, field in zip(labels, fields):
             self.form_layout.addRow(label, getattr(self, field))
-        
+
+            
+    def _add_items(self, layout: str, items: list[str]):
+        layout: QHBoxLayout|QVBoxLayout = getattr(self, layout)
+
+        for item in items:
+            item = getattr(self, item)
+
+            if type(item) in (QHBoxLayout, QVBoxLayout):
+                layout.addLayout(item)
+
+            else:
+                layout.addWidget(item)
+
 
     def _on_save_clicked(self):
         raw_data = self._get_raw_data()
@@ -91,6 +115,8 @@ class BaseForm(QWidget):
 #---------------------------------------------------------------------------------------------------------------------#
 
 class CompanyForm(BaseForm):
+
+    form_size = (650, 650)
 
     def __init__(self):
         super().__init__()
@@ -191,6 +217,7 @@ class ProductForm(BaseForm):
 
     schema = ProductIN
     model = Product
+    form_size = (600, 200)
 
     def __init__(self):
         super().__init__()
@@ -203,13 +230,7 @@ class ProductForm(BaseForm):
         self.name_input.setMaxLength(255)
         self.name_input.setPlaceholderText("*")
 
-        self.price_input = QDoubleSpinBox()
-        self.price_input.setDecimals(2)
-        self.price_input.setMinimum(0.01)
-        self.price_input.setMaximum(999999999.99)
-        self.price_input.setSuffix(" €")
-        self.price_input.setLocale(QLocale(QLocale.English, QLocale.UnitedStates))
-        self.price_input.setMaximumWidth(120)
+        self.price_input = Pricer()
 
         self.description_input = QTextEdit()
         self.description_input.setPlaceholderText("Descripción del producto (opcional)...")
@@ -253,6 +274,7 @@ class UserForm(BaseForm):
 
     schema = UserIN
     model = User
+    form_size = (600, 400)
 
     def __init__(self):
         super().__init__()
@@ -516,7 +538,7 @@ class JobForm(BaseForm):
 
     schema = JobIN
     model = Job
-    _edit_budget = False
+    form_size = (600, 300)
 
     def __init__(self):
         super().__init__()
@@ -536,27 +558,8 @@ class JobForm(BaseForm):
         self.client_label = QLabel("Cliente")
         self.client_label.setFixedHeight(button_height)
 
-        self.date_input = QDateEdit()
-        self.date_input.setCalendarPopup(True)
-        self.date_input.setDate(QDate.currentDate())
-        self.date_input.setDisplayFormat("dd/MM/yyyy")
-        self.date_input.setMinimumDate(QDate.currentDate())
-
-        calendar = self.date_input.calendarWidget()
-        calendar.setFixedSize(300, 300)
-        calendar.setMinimumSize(300, 300)
-        calendar.setLocale(QLocale(QLocale.Spanish, QLocale.Spain))
-        calendar.setFirstDayOfWeek(Qt.Monday)
-        calendar.setGridVisible(True)
-        calendar.setVerticalHeaderFormat(QCalendarWidget.NoVerticalHeader)
-
-        self.budget_input = QDoubleSpinBox()
-        self.budget_input.setDecimals(2)
-        self.budget_input.setMinimum(0.00)
-        self.budget_input.setMaximum(999999999.99)
-        self.budget_input.setSuffix(" €")
-        self.budget_input.setLocale(QLocale(QLocale.English, QLocale.UnitedStates))
-        self.budget_input.setMaximumWidth(120)
+        self.date_input = Calendar()
+        self.budget_input = Pricer()
 
         self.notes_input = QTextEdit()
         self.notes_input.setPlaceholderText("Notas adicionales sobre el trabajo (opcional)...")
@@ -606,8 +609,187 @@ class JobForm(BaseForm):
         }
 
 #---------------------------------------------------------------------------------------------------------------------#
-                                            ### INVOICE ITEM ### 
-#---------------------------------------------------------------------------------------------------------------------#
-#---------------------------------------------------------------------------------------------------------------------#
                                             ### INVOICE ### 
+#---------------------------------------------------------------------------------------------------------------------#
+
+class InvoiceForm(BaseForm): 
+
+    schema = InvoiceIN
+    model = Invoice
+    form_size = (850, 650)
+
+    def __init__(self):
+            super().__init__()
+    
+            self._create()
+            self._connect()
+            self._build_form()
+            
+    
+    def _create(self):
+        self._subtotal = None
+
+        self.client_selector = RelationSelector(ClientSmallPage)
+        self.client_selector.setEnabled(True)
+        self.client_selector.select_button.setFixedWidth(130)
+
+        self.client_label= QLabel("Cliente")
+
+        self.date_label = QLabel("Fecha")
+        self.date_input = Calendar()
+
+        self.due_date_check_btn = QCheckBox("Plazo límite de pago")
+
+        self.due_date_label = QLabel("Fecha")
+        self.due_date_input = Calendar()
+
+        self.iva_label = QLabel("I.V.A %:")
+        self.iva_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        self.iva_input = QLineEdit("21")
+        self.iva_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.iva_input.setEnabled(False)
+        self.iva_input.setFixedWidth(50)
+
+        self.discount_label = QLabel("Descuento %:")
+        self.discount_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        self.discount_input = QSpinBox()
+        self.discount_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.discount_input.setValue(0)
+        self.discount_input.setFixedWidth(50)
+        self.discount_input.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+
+        self.payment_method_label = QLabel("Modo de pago")
+        self.payment_method_input = QComboBox()
+
+        self.items_field = InvoiceItemsField()
+
+        self.subtotal_label = QLabel("Subtotal: 0.00 €")
+        self.subtotal_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        self.total_label = QLabel("Total: 0.00 €")
+        self.total_label.setAlignment(Qt.AlignmentFlag.AlignRight)
+
+        self.client_layout = QHBoxLayout()
+        self.invoicing_date_layout = QHBoxLayout()
+        self.due_date_layout = QHBoxLayout()
+        self.date_layout = QVBoxLayout()
+        self.client_date_layout = QHBoxLayout()
+        self.payment_method_layout = QVBoxLayout()
+        self.discount_layout = QHBoxLayout()
+        self.iva_layout = QHBoxLayout()
+        self.discount_iva_layout = QVBoxLayout()
+        self.totals_layout = QVBoxLayout()
+        self.billing_summary_layout = QHBoxLayout()
+
+
+    def _build_form(self):
+        _to_build = {
+            "invoicing_date_layout": [
+                "date_label", "date_input"
+            ],
+            "due_date_layout": [
+                "due_date_label", "due_date_input"
+            ],
+            "date_layout": [
+                "invoicing_date_layout", "due_date_check_btn", "due_date_layout"
+            ],
+            "client_date_layout": [
+                "date_layout", "client_layout"
+            ],
+            "payment_method_layout": [
+                "payment_method_label", "payment_method_input"
+                        ],
+            "iva_layout": [
+                "iva_label", "iva_input"
+            ],
+            "discount_layout": [
+                "discount_label", "discount_input"
+                        ],
+            "discount_iva_layout": [
+                "iva_layout", "discount_layout"
+            ],
+            "totals_layout": [
+                "subtotal_label", "total_label"
+            ]
+        }
+
+        for layout in [*_to_build.keys(), "client_layout", "billing_summary_layout"]:
+            self._get_standard_layout(getattr(self, layout))
+
+        self.client_layout.addStretch()
+        self.client_layout.addWidget(self.client_label)
+        self.client_layout.addWidget(self.client_selector.line_edit)
+        self.client_layout.addWidget(self.client_selector.select_button)
+
+        self.billing_summary_layout.addLayout(self.payment_method_layout)
+        self.billing_summary_layout.addStretch()
+        self.billing_summary_layout.addLayout(self.discount_iva_layout)
+        self.billing_summary_layout.addStretch()
+        self.billing_summary_layout.addLayout(self.totals_layout)
+        
+        for method in PaymentMethod:
+            self.payment_method_input.addItem(method.value, method)
+
+        for layout, items in _to_build.items():
+            self._add_items(layout, items)
+
+        for row in (
+            self.client_date_layout, self.items_field, self.billing_summary_layout
+            ):
+            self.form_layout.addRow(row)
+
+
+    def _connect(self):
+        self.items_field.totals_changed.connect(self._on_totals_changed)
+        self.due_date_check_btn.toggled.connect(self._on_toggled)
+        self.discount_input.valueChanged.connect(lambda _: self._on_totals_changed(self._subtotal or 0))
+        self._on_toggled(self.due_date_check_btn.isChecked())
+
+
+    def _on_totals_changed(self, subtotal: float):
+        self._subtotal = subtotal
+
+        discount_percent = self.discount_input.value()
+        self._discount = round(subtotal * (discount_percent / 100), 2)
+
+        base = self._subtotal - self._discount
+        self._iva = round(base * 0.21, 2)
+        self._total = round(base + self._iva, 2)
+
+        self.subtotal_label.setText(f"Subtotal: {fmt_euro(self._subtotal)}")
+        self.total_label.setText(f"Total: {fmt_euro(self._total)}")
+
+
+    def _on_toggled(self, checked: bool):
+        self.due_date_input.setEnabled(checked)
+
+        self.due_date_label.setProperty("inactive", not checked)
+        self.due_date_label.style().unpolish(self.due_date_label)
+        self.due_date_label.style().polish(self.due_date_label)
+
+
+    @staticmethod
+    def _get_standard_layout(layout: QHBoxLayout|QVBoxLayout):
+        layout.setContentsMargins(2, 2, 2, 2)
+        layout.setSpacing(4)
+        
+
+    def _get_raw_data(self):
+        return {
+            "client_id": self.client_selector.selected_id(),
+            "date": self.date_input.date().toPython(),
+            "due_date": self.due_date_input.date().toPython() if self.due_date_check_btn.isChecked() else None,
+            "subtotal": self._subtotal,
+            "iva": self._iva,
+            "discount": self._discount,
+            "payment_method": self.payment_method_input.currentData(),
+            "total": self._total,
+            "items": self.items_field.get_items(),
+            "status": InvoiceStatus.ALBARAN
+        }
+
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### INVOICE ITEM ### 
 #---------------------------------------------------------------------------------------------------------------------#

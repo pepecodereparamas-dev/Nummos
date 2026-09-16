@@ -1,0 +1,104 @@
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from enum import Enum
+from pydantic import ValidationError
+from front.assets.texts import SQLITE_MODEL, PYDANTIC_SCHEMA
+from PySide6.QtCore import QObject
+from src.router import Router, Message
+from validation.schemas_in import OperationIN
+from src.auth.log_session import Session
+from database.models import Job, Invoice
+from validation.tools import validation_error_report
+
+class ActionType(str, Enum):
+    CREATE = "crea"
+    UPDATE = "actualiza"
+    DELETE = "elimina"
+
+
+@dataclass
+class SignedOperation:
+    entity_type: str
+    entity_id: int
+    action: ActionType
+    summary: str
+    changes: dict|None = None
+
+    def to_dict(self) -> dict:
+        return {
+            "entity_type": self.entity_type,
+            "action": self.action,
+            "summary": self.summary,
+            "changes": self.changes,
+        }
+
+
+class OperationSigner(QObject):
+
+    _instance = None
+
+    def __new__(cls, *args, **kwargs):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
+
+    def __init__(self):
+        if not getattr(self, "_initialized", False):
+            self._initialized = True
+            super().__init__()
+
+            self.router = Router()
+
+
+    def get_user(self) -> tuple[int, str]:
+        user = Session().get_user()
+        return (user.get('id'), user.get('name'))
+
+
+    def get_now(self) -> datetime:
+        return datetime.now(timezone.utc)
+
+        
+    def get_ops_sign(self, model: SQLITE_MODEL, schema: PYDANTIC_SCHEMA, action: ActionType, changes: dict|None = None) -> dict|None:
+        signer = OperationSigner()
+        now = signer.get_now()
+        user_id, user_name = signer.get_user()
+
+        description = SignedOperation(
+            entity_type=model.__class__.__name__,
+            entity_id=model.id,
+            action=action.name,
+            summary=f"Usuario {user_name} {action.value} -->> {self._summary_name(model)}'; id: {model.id}; time: {now.strftime("%Y-%m-%d %H:%M:%S")}",
+            changes=changes or None
+        )
+
+        raw_data = {
+            "date": now,
+            "user_id": user_id,
+            "description": description.to_dict()
+        }
+
+        try:
+            data: PYDANTIC_SCHEMA = schema(**raw_data)
+
+        except ValidationError as ve:
+            print(validation_error_report(ve))
+            return None
+
+        return data.model_dump()
+
+
+    @staticmethod
+    def _summary_name(model):
+        match model:
+            case Invoice():
+                return model.invoice_number
+
+            case _:
+                try:
+                    return model.name
+
+                except AttributeError:
+                    return model.__class__.__name__
+

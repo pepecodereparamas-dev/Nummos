@@ -1,7 +1,7 @@
 from PySide6.QtCore import QObject, Slot
 from database.models import User
 from src.crud import read_one
-from src.router import Router
+from src.router import Router, Message
 
 
 class Session(QObject):
@@ -31,6 +31,7 @@ class Session(QObject):
 
     def logout(self):
         self._logged_user = None
+        self.router.handle(Message("logout"))
 
 
     def get_user(self) -> dict | None:

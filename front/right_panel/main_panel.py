@@ -3,25 +3,32 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Slot, QObject
 from front.pages.page_model import WelcomePage, Page
-from src.router import Router
+from src.router import Router, Message
 from src.errors import PageError
 from front.pages.details import (
     ClientDetailPage, ProductDetailPage, 
-    UserDetailPage, MyCompanyDetailPage, JobDetailPage
+    UserDetailPage, MyCompanyDetailPage, 
+    JobDetailPage, OperationDetailPage,
+    MyUserDetailPage
     )
 from front.pages.forms import (
-    ClientForm, ProductForm, 
-    UserForm, MyCompanyForm, JobForm
+    ClientForm, ProductForm, UserForm,
+     MyCompanyForm, JobForm, InvoiceForm
     )
 from front.pages.tables import (
     ClientsPage, ProductsPage, 
-    UsersPage, PendingJobsPage
+    UsersPage, PendingJobsPage,
+    OperationsPage
     )
+from src.auth.log_session import Session
 
 
 _BODY_PAGE_FACTORY = {
     "Mi Empresa::Mis datos": MyCompanyForm,
     "MyCompany::details": MyCompanyDetailPage,
+    "Mi Empresa::Historial de operaciones": OperationsPage,
+    "Albaranes::Nuevo albarán": InvoiceForm,
+    "Operation::details": OperationDetailPage,
     "Clientes::Nuevo cliente": ClientForm,
     "Clientes::Ver clientes": ClientsPage,
     "Client::details": ClientDetailPage,
@@ -30,6 +37,7 @@ _BODY_PAGE_FACTORY = {
     "Product::details": ProductDetailPage,
     "Usuarios::Nuevo usuario": UserForm,
     "Usuarios::Ver usuarios": UsersPage,
+    "Usuarios::Mi usuario": lambda: MyUserDetailPage(Session().get_user()),
     "User::details": UserDetailPage,
     "Trabajos::Nuevo trabajo": JobForm,
     "Trabajos::Trabajos pendientes": PendingJobsPage,
@@ -67,6 +75,7 @@ class MainPanel(QWidget):
 
     @Slot(str, str)
     def _show_router_ok(self, instruction: str, data: str):
+        self.router.handle(Message(instruction="refresh"))
         QMessageBox.information(self, "Éxito", data)
 
 
@@ -93,6 +102,8 @@ class PageManager():
 
         self.welcome_page = WelcomePage()
         self._activate("Welcome", self.welcome_page)
+
+        self.router.logout.connect(self._on_logout)
         self.router.close_request.connect(self._close_page)
 
 
@@ -155,3 +166,14 @@ class PageManager():
             raise PageError("Error al abrir la ventana. Inténtalo más tarde.")
 
         return tuple(parts)
+
+
+    def _on_logout(self):
+        for key in list(self._pages.keys()):
+
+            if key == "Welcome":
+                continue
+
+            self._close_page(key)
+
+        self.stack.setCurrentWidget(self.welcome_page)

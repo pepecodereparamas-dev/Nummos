@@ -1,24 +1,59 @@
 from PySide6.QtWidgets import (
-    QWidget, QLabel, QVBoxLayout
+    QWidget, QLabel, QVBoxLayout, 
+    QPushButton, QHBoxLayout, QMessageBox
     )
-from PySide6.QtCore import Qt
+from datetime import datetime
+from PySide6.QtCore import Qt, Slot
 from front.right_panel.data_table import DataTable
 from front.right_panel.info_box import InfoBox
 from validation.tools import fmt_euro
+from src.router import Router, Message
+from src.auth.log_session import Session
+from database.models import Job, Invoice, InvoiceStatus
 
 
 class TablePanel(QWidget):
     def __init__(self):
         super().__init__()
 
+        self._create()
+        self._connect()
+        self._build()
+        
+
+    def _create(self):
+        self.router = Router()
+        self.session = Session()
+
         self.root_layout = QVBoxLayout(self)
         self.root_layout.setSpacing(12)
 
-        table_container = QWidget()
-        table_container.setObjectName("tableContainer")
-        table_layout = QVBoxLayout(table_container)
-        table_layout.setContentsMargins(0, 0, 0, 0)
-        table_layout.setSpacing(12)
+        self.table_container = QWidget()
+        self.table_container.setObjectName("tableContainer")
+
+        self.user_widget = QWidget()
+
+        self.user_label = QLabel()
+        self.user_label.setObjectName("loggedUser")
+
+        self.close_session_btn = QPushButton("Cerrar sesión")
+        self.close_session_btn.setObjectName("warning")
+        self.close_session_btn.setFixedSize(130, 40)
+
+        self.user_layout = QHBoxLayout(self.user_widget)
+        self.user_layout.setContentsMargins(4, 4, 4, 4)
+        self.user_layout.setSpacing(8)
+
+        self.table_layout = QVBoxLayout(self.table_container)
+        self.table_layout.setContentsMargins(0, 0, 0, 0)
+        self.table_layout.setSpacing(12)
+
+        self.info_container = QWidget()
+        self.info_container.setObjectName("infoContainer")
+
+        self.info_layout = QVBoxLayout(self.info_container)
+        self.info_layout.setContentsMargins(0, 0, 0, 0)
+        self.info_layout.setSpacing(2)
 
         self.pending_invoices = DataTable(
             "Facturas pendientes de cobro",
@@ -29,43 +64,152 @@ class TablePanel(QWidget):
             ["Cliente", "Fecha"]
         )
 
-########################## EJEMPLOS, QUITAR Y VA DB #########################################
-        self.pending_invoices.set_rows([
-            ("Reparamas C.B.", fmt_euro(650)), 
-            ("ExampleCustomer", fmt_euro(875.5) ), 
-            ("Soluciones Fersisa", fmt_euro(123.75)), 
-            ("GLS", fmt_euro(1570)),
-            ("Los Caserinos", fmt_euro(540.75)),
-            ("YaNoTengoMasEmpresas", fmt_euro(0.01))
-            ])
-        self.upcoming_jobs.set_rows([
-            ("Reparamas C.B.", "12/08/2026"), 
-            ("ExampleCustomer", "01/11/2026"), 
-            ("Soluciones Fersisa", "11/11/2026"), 
-            ("GLS", "09/01/2027")
-            ])
-########################## EJEMPLOS, QUITAR Y VA DB #########################################
+        self.profit_box = InfoBox("Facturación")
+        self.jobs_box = InfoBox("Trabajos\nRealizados")
 
-        info_container = QWidget()
-        info_container.setObjectName("infoContainer")
-        info_layout = QVBoxLayout(info_container)
-        info_layout.setContentsMargins(0, 0, 0, 0)
-        info_layout.setSpacing(2)
+        self.monthly_info = QLabel("En este mes...")
+        self.monthly_info.setObjectName("title")
+        self.monthly_info.setAlignment(Qt.AlignCenter)
 
-        monthly_info = QLabel("En este mes...")
-        monthly_info.setObjectName("title")
-        monthly_info.setAlignment(Qt.AlignCenter)
-        invoicing_box = InfoBox("Facturación", fmt_euro(11259))
-        working_box = InfoBox("Trabajos\nRealizados", "45")
 
-        info_layout.addWidget(monthly_info)
-        info_layout.addWidget(invoicing_box)
-        info_layout.addWidget(working_box)
+    def _connect(self):
+        self.router.refresh.connect(self.refresh_info)
+        self.router.items_loaded.connect(self._chosse_info_box)
+        self.close_session_btn.clicked.connect(self._on_close_session)
 
-        table_layout.addWidget(self.pending_invoices)
-        table_layout.addWidget(self.upcoming_jobs)
 
-        self.root_layout.addWidget(info_container, 28)
-        self.root_layout.addWidget(table_container, 72)
+    def _build(self):
+        self.user_layout.addStretch()
 
-    
+        items = {
+            "info_layout": (
+                "user_label", "monthly_info", "profit_box", "jobs_box"
+            ),
+            "table_layout": (
+                "pending_invoices", "upcoming_jobs"
+            ),
+            "user_layout": (
+                "user_label", "close_session_btn"
+            )
+
+        }
+
+        for layout, widgets in items.items():
+            self._add_widgets(layout, widgets)
+
+        self.root_layout.addWidget(self.user_widget, 11)
+        self.root_layout.addWidget(self.info_container, 24)
+        self.root_layout.addWidget(self.table_container, 65)
+
+
+    def _add_widgets(self, layout: str, widgets: tuple[str]):
+        layout: QVBoxLayout|QHBoxLayout = getattr(self, layout)
+
+        for widget in widgets:
+            layout.addWidget(getattr(self, widget))
+
+
+    def refresh_info(self):
+        self.router.handle(Message(instruction="load", model=Job))
+        self.router.handle(Message(instruction="load", model=Invoice))
+        self.user_label.setText(self._user_name())
+
+
+    @Slot(list, object)
+    def _chosse_info_box(self, data: list[dict], model: object):
+        match model.__name__:
+            case "Job":
+                true_list, false_list = self._sep_by_field_value(data, "done", True)
+
+                self.jobs_box.set_data(str(len(true_list)))
+                self._get_upcoming_jobs(false_list)
+
+            case "Invoice":
+                true_list, false_list = self._sep_by_field_value(data, "status", InvoiceStatus.PAGADA)
+
+                self._get_monthly_profit(true_list)
+                self._get_pendings_invoices(false_list)
+
+
+    def _sep_by_field_value(self, data: list[dict], field: str, true_value: object):
+        true_list, false_list = [], []
+
+        for item in data:
+
+            if item.get(field) is true_value:
+                true_list.append(item)
+
+            else:
+                false_list.append(item)
+
+        return true_list, false_list
+
+
+    def _get_monthly_profit(self, invoices: list[dict]):
+        total_amount = [
+            invoice.get("total") 
+            for invoice in invoices 
+            if invoice.get("status") == InvoiceStatus.PAGADA
+        ]
+
+        self.profit_box.set_data(fmt_euro(sum(total_amount)))
+
+
+    def _get_upcoming_jobs(self, upcoming_jobs: list[dict]):
+        clients_list: list[dict] = [
+            job.get("client") for job in upcoming_jobs
+        ]
+        dates_list: list[str] = [
+            job.get("date") for job in upcoming_jobs
+        ]
+
+        names = (
+            client.get("name", "Desconocido") for client in clients_list if client is not None
+            )
+        dates = (
+            date.split('T')[0] for date in dates_list if date is not None
+        )
+
+        self.upcoming_jobs.set_rows(sorted(
+            [(name, date) for name, date in zip(names, dates)], 
+            key=lambda row: datetime.fromisoformat(row[1])
+            ))
+
+
+    def _get_pendings_invoices(self, pending_invoices: list[dict]):
+        for i in pending_invoices:
+            for k, v in i:
+                print(k, v)
+
+
+
+    def _user_name(self):
+        if self.session.is_logged_in():
+            user = self.session.get_user()
+            if user:
+                user_name: str = user.get("name", "Usuario")
+                sep_name: list[str] = user_name.split()
+
+            return ' '.join(sep_name[:2]) or sep_name[0]
+      
+
+    def _on_close_session(self):
+        confirm_request: bool = self._confirm_close_session_request()
+
+        if confirm_request:
+            self.session.logout()
+
+
+    def _confirm_close_session_request(self) -> bool:
+        msg_box = QMessageBox(self)
+        msg_box.setIcon(QMessageBox.Warning)
+        msg_box.setWindowTitle("Atención")
+        msg_box.setText("¿Seguro que deseas cerrar la sesión?")
+
+        si_btn = msg_box.addButton("Sí", QMessageBox.YesRole)
+        no_btn = msg_box.addButton("No", QMessageBox.NoRole)
+        msg_box.setDefaultButton(no_btn)
+
+        msg_box.exec_()
+
+        return msg_box.clickedButton() == si_btn

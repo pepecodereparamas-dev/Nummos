@@ -8,10 +8,74 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QHeaderView
 )
 from src.router import Router, Message
-from database.models import Client, Product, User
-from front.assets.texts import SQLITE_MODEL
+from database.models import Client, Product
+from front.assets.texts import SQLITE_MODEL, DANGER_CONFIRM_DIALOG
+from PySide6.QtCore import QTimer
+from PySide6.QtWidgets import (
+    QDialog, QVBoxLayout, QHBoxLayout, QLabel, 
+    QCheckBox, QPushButton
+)
 
 
+class DangerConfirmDialog(QDialog):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Confirmar acción peligrosa")
+        self.setFixedSize(400, 200)
+
+        self.remaining_seconds = 5
+
+        layout = QVBoxLayout(self)
+
+        self.msg_label = QLabel(DANGER_CONFIRM_DIALOG, self)
+        self.msg_label.setWordWrap(True)
+        layout.addWidget(self.msg_label)
+
+        self.checkbox = QCheckBox(
+            f"Entiendo las consecuencias ({self.remaining_seconds}s)", self
+        )
+        self.checkbox.setEnabled(False)
+        self.checkbox.toggled.connect(self._on_checkbox_toggled)
+        layout.addWidget(self.checkbox)
+
+        btn_layout = QHBoxLayout()
+        self.btn_si = QPushButton("Sí", self)
+        self.btn_no = QPushButton("No", self)
+
+        self.btn_si.setEnabled(False)
+        self.btn_no.setEnabled(False)
+
+        self.btn_si.clicked.connect(self.accept)
+        self.btn_no.clicked.connect(self.reject)
+
+        btn_layout.addStretch()
+        btn_layout.addWidget(self.btn_si)
+        btn_layout.addWidget(self.btn_no)
+        layout.addLayout(btn_layout)
+
+        self.timer = QTimer(self)
+        self.timer.setInterval(1000)
+        self.timer.timeout.connect(self._update_timer)
+        self.timer.start()
+
+
+    def _update_timer(self):
+        self.remaining_seconds -= 1
+
+        if self.remaining_seconds > 0:
+            self.checkbox.setText(f"Entiendo las consecuencias ({self.remaining_seconds}s)")
+
+        else:
+            self.timer.stop()
+            self.checkbox.setText("Entiendo las consecuencias")
+            self.checkbox.setEnabled(True)
+
+
+    def _on_checkbox_toggled(self, checked: bool):
+        self.btn_si.setEnabled(checked)
+        self.btn_no.setEnabled(checked)
+
+######################################RELATION SELECTOR######################################
 
 class RelationSelector(QObject):
 
@@ -71,10 +135,11 @@ class SmallPage(QDialog):
     model_cls = None
     select_model = None
     search_placeholder = "Buscar..."
+    title_type = ""
 
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Selecciona un cliente:")
+        self.setWindowTitle(f"Selecciona un {self.title_type}:")
         self.resize(self.page_width, self.page_height)
         self.setFixedSize(self.page_width, self.page_height)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -121,7 +186,7 @@ class SmallPage(QDialog):
     def _on_row_double_clicked(self, index: QModelIndex):
         item = self.table_model.item_at(index.row())
         self.router.handle(Message(instruction="selected", data=item, model=self.select_model))
-        self.deleteLater()
+        self.accept()
 
 
 
@@ -188,4 +253,23 @@ class ClientSmallPage(SmallPage):
     model_cls = ClientSmallTable
     select_model = Client
     search_placeholder = "Buscar cliente..."
+    title_type = "cliente"
 
+#####################################################################################
+#############################PRODUCT SMALL TABLE#####################################
+#####################################################################################
+
+class ProductSmallTable(SmallTableModel):
+    COLUMNS = [
+        "name", "price"
+    ]
+    HEADERS =[
+        "Nombre", "Precio"
+    ]
+
+
+class ProductSmallPage(SmallPage):
+    model_cls = ProductSmallTable
+    select_model = Product
+    search_placeholder = "Buscar producto..."
+    title_type = "producto"

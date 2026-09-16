@@ -101,7 +101,7 @@ class LogInWindow(QDialog):
             "email": self.email_input.text().strip(),
             "password": self.pwd_input.text(),
         }
-        self.router.handle(Message("login", data, User))
+        self.router.handle(Message("login", data=data, model=User))
 
 
     def _on_cancel(self):
@@ -110,7 +110,14 @@ class LogInWindow(QDialog):
 
     def _on_login_ok(self, user_data: dict):
         Session().login(user_data)
+        self.router.handle(Message("refresh"))
         self.accept()
+
+        for input in (self.email_input, self.pwd_input):
+            input.clear()
+
+        self.email_input.setFocus()
+        
 
 
     def _toggle_password_visibility(self):

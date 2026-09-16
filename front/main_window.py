@@ -1,4 +1,4 @@
-
+from src.router import Router, Message
 from PySide6.QtWidgets import (
     QWidget, QHBoxLayout, QMainWindow
 )
@@ -19,6 +19,8 @@ class MainWindow(QMainWindow):
         self.root = QHBoxLayout(self.central)
         self.create_widgets()
 
+        Router().handle(Message(instruction="refresh"))
+
 
     def create_widgets(self):
         self.sidebar = Sidebar()
@@ -26,3 +28,4 @@ class MainWindow(QMainWindow):
 
         self.root.addWidget(self.sidebar, 28)
         self.root.addWidget(self.right_panel, 72)
+

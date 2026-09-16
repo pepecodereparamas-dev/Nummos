@@ -4,6 +4,7 @@ COLORS = {
     "soft_white" : '#FAFBFB',
     "beige" : '#D4CEC0',
     "soft_gray" : '#D8DBDA',
+    "form_gray": '#E2E4E3',
     "blue_grey" : '#B9C4C7',
     "grey" : "#7F878D",
     "soft_blue" : "#8FA7BB",
@@ -17,6 +18,7 @@ COLORS = {
 
 ROLES = {
     "background": COLORS["soft_gray"],
+    "form_background": COLORS["form_gray"],
     "surface": COLORS["soft_white"],
     "border": COLORS["blue_grey"],
     "border_focus": COLORS["soft_blue"],

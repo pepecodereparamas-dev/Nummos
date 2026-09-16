@@ -2,10 +2,18 @@ from sqlalchemy.orm import (
     DeclarativeBase, Mapped, mapped_column, relationship
     )
 from sqlalchemy import (
-    ForeignKey, String, Integer, Float, Date, Boolean, Enum as SQLEnum
+    ForeignKey, String, Integer, Float, DateTime,
+    Date, Boolean, JSON, event, Enum as SQLEnum
     )
 from enum import Enum
-from datetime import datetime
+from datetime import datetime, date
+
+
+class PaymentMethod(Enum):
+    CASH = "Efectivo"
+    CARD = "Tarjeta"
+    TRANSFER = "Transferencia bancaria"
+    BIZUM = "Bizum"
 
 
 class InvoiceStatus(Enum):
@@ -83,6 +91,9 @@ class User(Base):
     failed_attempts : Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     locked_until : Mapped[datetime | None] = mapped_column(nullable=True)
 
+    operations: Mapped[list["Operation"]] = relationship(back_populates="user")
+
+
 #---------------------------------------------------------------------------------------------------------------------#
                                             ### CLIENT ### 
 #---------------------------------------------------------------------------------------------------------------------#
@@ -114,18 +125,20 @@ class Product(Base):
 class Invoice(Base):
     __tablename__ = "invoices"
 
-    id : Mapped[int] = mapped_column(Integer, primary_key=True)
-    invoice_number : Mapped[str] = mapped_column(String(10), nullable=False)
-    client_id : Mapped[int] = mapped_column(ForeignKey("clients.id"), nullable=False)
-    date : Mapped[datetime] = mapped_column(Date, nullable=False)
-    due_date : Mapped[datetime] = mapped_column(Date, nullable=False)
-    subtotal : Mapped[float] = mapped_column(Float, nullable=False)
-    iva : Mapped[float] = mapped_column(Float, nullable=False) # 21%
-    total : Mapped[float] = mapped_column(Float, nullable=False)
-    status : Mapped[InvoiceStatus] = mapped_column(SQLEnum(InvoiceStatus), default=InvoiceStatus.ALBARAN)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    invoice_number: Mapped[str] = mapped_column(String(10), nullable=False)
+    client_id: Mapped[int] = mapped_column(ForeignKey("clients.id"), nullable=False)
+    date: Mapped[datetime] = mapped_column(Date, nullable=False)
+    due_date: Mapped[datetime|None] = mapped_column(Date, nullable=True)
+    subtotal: Mapped[float] = mapped_column(Float, nullable=False)
+    iva: Mapped[float] = mapped_column(Float, nullable=False) # 21%
+    discount: Mapped[float] = mapped_column(Float, nullable=True)
+    payment_method: Mapped[PaymentMethod] = mapped_column(SQLEnum(PaymentMethod), default=PaymentMethod.CASH)
+    total: Mapped[float] = mapped_column(Float, nullable=False)
+    status: Mapped[InvoiceStatus] = mapped_column(SQLEnum(InvoiceStatus), default=InvoiceStatus.ALBARAN)
 
-    items : Mapped[list["InvoiceItem"]] = relationship(back_populates="invoice")
-    client : Mapped["Client"] = relationship(back_populates="invoices")
+    items: Mapped[list["InvoiceItem"]] = relationship(back_populates="invoice")
+    client: Mapped["Client"] = relationship(back_populates="invoices")
 
 #---------------------------------------------------------------------------------------------------------------------#
                                             ### INVOICE ITEM ### 
@@ -159,3 +172,29 @@ class Job(Base):
     done: Mapped[bool] = mapped_column(Boolean, nullable=False)
 
     client : Mapped["Client"] = relationship(back_populates="jobs")
+
+#---------------------------------------------------------------------------------------------------------------------#
+                                            ### OPERATION ### 
+#---------------------------------------------------------------------------------------------------------------------#
+
+class Operation(Base):
+    __tablename__ = "operations"
+
+    id : Mapped[int] = mapped_column(primary_key=True)
+    date : Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    user_id : Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    description : Mapped[dict] = mapped_column(JSON, nullable=False)
+
+    user : Mapped["User"] = relationship(back_populates="operations")
+
+#---------------------------------------------------------------------------------------------------------------------#
+
+@event.listens_for(Invoice, "after_insert")
+def _set_invoice_number(mapper, connection, target):
+    if not target.invoice_number:
+        number = "F" + date.today().strftime('%y%m%d') + f"{target.id:03d}"
+        connection.execute(
+            Invoice.__table__.update()
+            .where(Invoice.id == target.id)
+            .values(invoice_number=number)
+        )

@@ -2,7 +2,7 @@ from datetime import datetime, timedelta, timezone
 from PySide6.QtCore import Slot
 from database.models import User
 from src.router import Router, Message
-from src.crud import read_by_field, update, read_all
+from src.crud import read_one_by_field, update, read_all
 from src.errors import DatabaseError
 from src.auth.security import hash_pwd, verify
 
@@ -111,7 +111,7 @@ class AuthManager:
     @Slot(dict, object)
     def _login(self, data: dict, model: type[User]):
         try:
-            user = read_by_field(model, "email", data["email"])
+            user = read_one_by_field("email", model, data["email"])
 
         except DatabaseError as e:
             self.router.handle(Message("error", str(e)))

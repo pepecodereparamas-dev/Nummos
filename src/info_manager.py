@@ -1,43 +1,78 @@
-from database.models import (
-    MyCompany, Client, User, Invoice, Product
-    )
+from database.models import MyCompany, Operation, Invoice, InvoiceItem
 from PySide6.QtCore import Slot
+from sqlalchemy import inspect
 from validation.tools import capitalize_dict, serialize
+from validation.schemas_in import OperationIN
 from src.router import Router, Message
 from src.errors import DatabaseError
-from src.crud import create, read_one, read_all, update, delete, generic_search
+from src.crud import (
+    create, read_one, read_all, update, delete, generic_search, read_by_field
+    )
 from front.assets.texts import SQLITE_MODEL
+from src.auth.ops_signer import OperationSigner, ActionType
 
 
 class InfoManager():
+
+    _instance = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+
+        return cls._instance
+    
+
     def __init__(self):
-        self.router = Router()
+        if not getattr(self, "_initialized", False):
 
-        #Connections
-        self._signals = (
-            "create", "load", "search", "update", "delete", "my_company_check"
-        )
-        self._methods = (
-                "_create", "_load", "_search", "_update", "_delete", "_my_company_check"
+            self._initialized = True            
+            self.router = Router()
+
+            #Connections
+            self._signals = (
+                "create", "load", "search", "update", "delete", "my_company_check"
             )
+            self._methods = (
+                    "_create", "_load", "_search", "_update", "_delete", "_my_company_check"
+                )
 
-        for signal, method in zip(self._signals, self._methods):
-            getattr(self.router, signal).connect(getattr(self, method))
+            for signal, method in zip(self._signals, self._methods):
+                getattr(self.router, signal).connect(getattr(self, method))
 
 
-    @Slot(dict, object)
-    def _create(self, data: dict, model: SQLITE_MODEL):
-        data = capitalize_dict(data)
-
+    def _try_create(self, data: dict, model: SQLITE_MODEL) -> SQLITE_MODEL | None:
         try:
-            create(data, model)
-            self.router.handle(Message("ok", "Creado con éxito."))
-            self.router.handle(Message("created", model.__name__
-            ))
-
+            return create(data, model)
+        
         except DatabaseError as e:
             self.router.handle(Message("error", str(e)))
+            return None
 
+        
+    @Slot(dict, object)
+    def _create(self, data: dict, model: SQLITE_MODEL):
+        
+        data = capitalize_dict(data)
+
+        if model is Invoice:
+            data["items"] = [InvoiceItem(**item) for item in data["items"]]
+
+        print(data)
+        '''
+        created = self._try_create(data, model)
+
+        if created is not None:
+            name = created.__class__.__name__
+            self.router.handle(Message("ok", "Creado con éxito."))
+            self.router.handle(Message("created", name))
+
+            if name != "Operation":
+                op = OperationSigner().get_ops_sign(created, OperationIN, ActionType.CREATE)
+
+                if op is not None:
+                    self._try_create(op, Operation)
+        '''
 
     @Slot(object)
     def _load(self, model: SQLITE_MODEL):
@@ -47,7 +82,7 @@ class InfoManager():
 
         except DatabaseError as e:
             self.router.handle(Message("error", str(e)))
-
+        
     
     @Slot(str, object)
     def _search(self, query: str, model: SQLITE_MODEL):
@@ -66,26 +101,44 @@ class InfoManager():
         id = data.pop("id")
         fields = list(data.keys())
         values = list(data.values())
+        changes = {
+            field: value for field, value in zip(fields, values)
+            }
+        updated = None
 
         try:
-            update(model, id, fields, values)
-            self.router.handle(Message("ok", f"Actualizado correctamente."))
-            self.router.handle(Message("updated", id, model))
+            updated = update(model, id, fields, values)
 
         except DatabaseError as e:
             self.router.handle(Message("error", str(e)))
+
+        if updated is not None:
+            self.router.handle(Message("ok", f"Actualizado correctamente."))
+            self.router.handle(Message("updated", id, model))
+            op = OperationSigner().get_ops_sign(updated, OperationIN, ActionType.UPDATE, changes)
+
+            if op is not None:
+                self._try_create(op, Operation)
 
 
     @Slot(int, object)
     def _delete(self, id: int, model: SQLITE_MODEL):
+        deleted = None
 
         try:
-            delete(model, id)
-            self.router.handle(Message("ok", "Eliminado correctamente."))
-            self.router.handle(Message("deleted", id))
+            deleted = delete(model, id)
 
         except DatabaseError as e:
             self.router.handle(Message("error", str(e)))
+
+        if deleted is not None:
+            self.router.handle(Message("ok", "Eliminado correctamente."))
+            self.router.handle(Message("deleted", id))
+            op = OperationSigner().get_ops_sign(deleted, OperationIN, ActionType.DELETE)
+
+            if op is not None:
+                self._try_create(op, Operation)
+
 
 
     @Slot(str)
@@ -103,6 +156,4 @@ class InfoManager():
         except DatabaseError as e:
             self.router.handle(Message("error", str(e)))
 
-
-
-info = InfoManager()
+        
