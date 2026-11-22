@@ -1,11 +1,11 @@
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLabel,QPushButton
+    QWidget, QVBoxLayout, QHBoxLayout, QLabel, QToolButton
 )
-from PySide6.QtCore import Qt, Slot
+from PySide6.QtGui import QIcon
+from PySide6.QtCore import Qt, Slot, QSize
 from front.right_panel.welcome import Watermark, WelcomeLabel
 from src.router import Router, Message
-from src.errors import PageError
-
+from front.assets.paths import resource_path
 
 
 
@@ -30,11 +30,13 @@ class Page(QWidget):
         self.btn_layout = QHBoxLayout()
         self.btn_layout.setContentsMargins(2, 2, 2, 2)
 
-        self.close_btn = QPushButton("Salir")
-        self.close_btn.setObjectName("warning")
+        self.close_btn = QToolButton()
+        self.close_btn.setObjectName("rowDeleteBtn")
+        self.close_btn.setIcon(QIcon(resource_path("front/assets/icons/close_icon.png")))
+        self.close_btn.setIconSize(QSize(18, 18))
+        self.close_btn.setToolTip("Salir")
         self.close_btn.clicked.connect(self._to_close)
 
-    
         self.title = QLabel(self.title)
         self.title.setObjectName("pageTitle")
         self.title.setAlignment(Qt.AlignCenter)
