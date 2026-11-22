@@ -1,30 +1,39 @@
 from database.engine_db import engine
 from sqlalchemy import text
-from database.models import Base
 
 
-with engine.connect() as conn:
-    conn.execute(text("ALTER TABLE invoices RENAME TO invoices_old"))
-    conn.commit()
+VALUE_MAP = {
+    "Efectivo": "CASH",
+    "Tarjeta": "CARD",
+    "Transferencia bancaria": "TRANSFER",
+    "Bizum": "BIZUM",
+    "Cash": "CASH",
+    "Card": "CARD",
+    "Transfer": "TRANSFER",
+}
 
 
-Base.metadata.create_all(engine)
+with engine.begin() as conn:
 
+    for old_value, new_value in VALUE_MAP.items():
 
-with engine.connect() as conn:
-    conn.execute(text("""
-        INSERT INTO invoices (
-            id, invoice_number, client_id, date, due_date,
-            subtotal, iva, discount, payment_method, total, status
+        result = conn.execute(
+            text("""
+                UPDATE invoices
+                SET payment_method = :new_value
+                WHERE payment_method = :old_value
+            """),
+            {
+                "old_value": old_value,
+                "new_value": new_value,
+            },
         )
-        SELECT
-            id, invoice_number, client_id, date, due_date,
-            subtotal, iva, discount, payment_method, total, status
-        FROM invoices_old
-    """))
-    conn.commit()
 
-    conn.execute(text("DROP TABLE invoices_old"))
-    conn.commit()
+        if result.rowcount:
+            print(
+                f"{result.rowcount} fila(s): "
+                f"{old_value!r} -> {new_value!r}"
+            )
 
-print("Tabla 'invoices' recreada correctamente con due_date nullable.")
+
+print("Base de datos reparada.")
