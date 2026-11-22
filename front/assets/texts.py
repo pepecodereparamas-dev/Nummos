@@ -131,9 +131,15 @@ INSTRUCTIONS = {
 
 PASSWORD_HINT = """La contraseña debe tener al menos:\n8 caracteres, una mayúscula, una minúscula, un número y un carácter especial."""
 
-DANGER_CONFIRM_DIALOG = """<b>¡Atención!</b> Esta acción es peligrosa e irreversible.<br>
+DANGER_CONFIRM_DIALOG = {
+    "delete_user": """<b>¡Atención!</b> Esta acción es peligrosa e irreversible.<br>
 Al eliminar tu usuario perderás todo tipo de acceso al programa.<br>
+¿Desea continuar?""",
+    "group_albaranes": """<b>¡Atención!</b> Esta acción es irreversible.<br>
+Los albaranes seleccionados se combinarán en uno nuevo y los originales se eliminarán permanentemente.<br>
 ¿Desea continuar?"""
+    }
+
 
 CONTACT_US = {
     resource_path("front/assets/icons/whatsapp_icon.png"): "Tel. (+34) 684 63 44 11",
