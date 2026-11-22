@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, timezone, date
 from enum import Enum
 from pydantic import ValidationError
 from front.assets.texts import SQLITE_MODEL, PYDANTIC_SCHEMA
@@ -14,6 +14,24 @@ class ActionType(str, Enum):
     CREATE = "crea"
     UPDATE = "actualiza"
     DELETE = "elimina"
+
+
+def _json_safe(value):
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+
+    if isinstance(value, Enum):
+        return value.value
+
+    return value
+
+
+def _sanitize_changes(changes: dict | None) -> dict | None:
+    if changes is None:
+        return None
+
+    return {k: _json_safe(v) for k, v in changes.items()}
+
 
 
 @dataclass
@@ -69,8 +87,8 @@ class OperationSigner(QObject):
             entity_type=model.__class__.__name__,
             entity_id=model.id,
             action=action.name,
-            summary=f"Usuario {user_name} {action.value} -->> {self._summary_name(model)}'; id: {model.id}; time: {now.strftime("%Y-%m-%d %H:%M:%S")}",
-            changes=changes or None
+            summary=f"Usuario {user_name} {action.value} -->> {self._summary_name(model)}'; id: {model.id}; time: {now.strftime('%Y-%m-%d %H:%M:%S')}",
+            changes=_sanitize_changes(changes)
         )
 
         raw_data = {

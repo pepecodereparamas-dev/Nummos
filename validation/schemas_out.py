@@ -1,5 +1,5 @@
-from pydantic import BaseModel, ConfigDict
-from database.models import AutonomousCommunity, InvoiceStatus
+from pydantic import BaseModel, ConfigDict, model_validator
+from database.models import AutonomousCommunity, InvoiceStatus, PaymentMethod
 from datetime import datetime
 
 class CompanyDataOUT(BaseModel):
@@ -23,7 +23,7 @@ class CompanyDataOUT(BaseModel):
 #---------------------------------------------------------------------------------------------------------------------#
 
 class MyCompanyOUT(CompanyDataOUT):
-    logo_dir: str
+    logo_dir: str | None
     iban: str | None
 
 #---------------------------------------------------------------------------------------------------------------------#
@@ -58,20 +58,35 @@ class ProductOUT(BaseModel):
     description: str|None
 
 #---------------------------------------------------------------------------------------------------------------------#
-                                            ### INVOICE ITEM ### 
+                                            ### INVOICE ### 
 #---------------------------------------------------------------------------------------------------------------------#
 
 class InvoiceItemOUT(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    product_id: int
     product_name: str
     quantity: int
     unit_price: float
     total: float
-    
+
+    @model_validator(mode="before")
+    @classmethod
+    def _resolve_product_name(cls, data):
+        if hasattr(data, "product"):
+            return {
+                "id": data.id,
+                "product_id": data.product_id,
+                "product_name": data.product.name,
+                "quantity": data.quantity,
+                "unit_price": data.unit_price,
+                "total": data.total,
+            }
+        return data
+
 #---------------------------------------------------------------------------------------------------------------------#
-                                            ### INVOICE ### 
+                                            ### INVOICE ITEM ### 
 #---------------------------------------------------------------------------------------------------------------------#
 
 class InvoiceOUT(BaseModel):
@@ -79,16 +94,16 @@ class InvoiceOUT(BaseModel):
 
     id: int
     invoice_number: str
-    company: MyCompanyOUT
     client: ClientOUT
-    date: datetime
-    due_date: datetime
+    date: datetime 
+    due_date: datetime|None
     subtotal: float
     iva: float
     total: float
+    payment_method: PaymentMethod
     status: InvoiceStatus
     items: list[InvoiceItemOUT]
-
+    
 #---------------------------------------------------------------------------------------------------------------------#
                                             ### JOB ### 
 #---------------------------------------------------------------------------------------------------------------------#

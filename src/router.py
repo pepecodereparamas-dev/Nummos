@@ -31,6 +31,7 @@ class Router(QObject):
     search = Signal(str, object)
     update = Signal(dict, object)
     delete = Signal(int, object)
+    delete_group = Signal(int, object)
     details = Signal(dict, object)
 
     #Log
@@ -53,7 +54,7 @@ class Router(QObject):
     _DATA_MODEL_SIGNALS = (
         "create", "search", "update", "delete", "items_loaded", 
         "details", "selected", "updated", "login", "register_user",
-        "log_operation"
+        "log_operation", "delete_group"
         )
     # (model) -> emit(model)
     _MODEL_ONLY_SIGNALS = ("load",)

@@ -47,7 +47,7 @@ def capitalize_dict(data: dict) -> dict:
                 case "name" | "street" | "city":
                     result[k] = ' '.join(word.capitalize() for word in v.split())
 
-                case "community" | "hashed_password" | "email":
+                case "community" | "hashed_password" | "email" | "status" | "payment_method":
                     result[k] = v
 
                 case _:
