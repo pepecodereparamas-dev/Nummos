@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 
 def get_db_dir() -> Path:
-    app = "IsAFact"
+    app = "Nummos"
     local_appdata = os.environ["LOCALAPPDATA"]
 
     data_dir = Path(local_appdata)/app
@@ -10,4 +10,4 @@ def get_db_dir() -> Path:
 
     return data_dir
 
-DB_PATH = get_db_dir()/"isafact.db"
+DB_PATH = get_db_dir()/"nummos.db"
