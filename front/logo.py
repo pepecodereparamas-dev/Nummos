@@ -2,6 +2,7 @@ from PySide6.QtWidgets import QLabel, QGraphicsBlurEffect
 from PySide6.QtGui import QPixmap
 from PySide6.QtCore import Qt, QPropertyAnimation
 from front.spinner import Spinner
+from front.assets.paths import resource_path
 
 
 class Logo(QLabel):
@@ -10,7 +11,7 @@ class Logo(QLabel):
 
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
 
-        pixmap = QPixmap("front/assets/icons/logo_nummos.png")
+        pixmap = QPixmap(resource_path("front/assets/icons/logo_nummos.png"))
         self.setPixmap(pixmap)
         self.setScaledContents(True)
 
