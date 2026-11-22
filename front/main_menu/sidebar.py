@@ -48,14 +48,21 @@ class Sidebar(QScrollArea):
 
         layout.addStretch()
 
+        contact_layout = QVBoxLayout()
+        contact_layout.setContentsMargins(2, 2, 2, 2)
+        contact_layout.setSpacing(4)
+
         contact_title = QLabel("Contáctanos")
-        contact_title.setObjectName("subtitle")
+        contact_title.setObjectName("contact")
         contact_title.setAlignment(Qt.AlignCenter)
-        layout.addWidget(contact_title)
+
+        contact_layout.addWidget(contact_title)
  
         for icon, text in CONTACT_US.items():
-                    contact_box = ContactBox(icon, text)
-                    layout.addWidget(contact_box)
+            contact_box = ContactBox(icon, text)
+            contact_layout.addWidget(contact_box)
+
+        layout.addLayout(contact_layout)
         
         self.setWidget(container)
 

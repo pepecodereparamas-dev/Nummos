@@ -12,6 +12,8 @@ from sqlalchemy.exc import (
 )
 from typing import TypeVar
 from pydantic import BaseModel
+from front.assets.paths import resource_path
+
 
 
 
@@ -134,8 +136,8 @@ Al eliminar tu usuario perderás todo tipo de acceso al programa.<br>
 ¿Desea continuar?"""
 
 CONTACT_US = {
-    "front/assets/icons/whatsapp_icon.png" : "684 63 44 11",
-    "front/assets/icons/website_icon.png" : "https://www.reparamas.es/"
+    resource_path("front/assets/icons/whatsapp_icon.png"): "Tel. (+34) 684 63 44 11",
+    resource_path("front/assets/icons/website_icon.png"): "Web. https://www.reparamas.es/",
 }
 
 
