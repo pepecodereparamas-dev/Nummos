@@ -47,6 +47,7 @@ FIELDS_ES = {
     "name": "Nombre", 
     "street": "Calle", 
     "number": "Número",
+    "invoice_number": "Nº Factura",
     "floor": "Piso", 
     "door": "Puerta", 
     "city": "Población",
@@ -66,8 +67,14 @@ FIELDS_ES = {
     "budget": "Presupuesto",
     "done": "Completado",
     "date": "Fecha",
+    "due_date": "Vencimiento",
     "client": "Cliente",
-    "client_id": "Cliente"
+    "client_id": "Cliente",
+    "total": "Total",
+    "subtotal": "Subtotal",
+    "discount": "Descuento",
+    "iva": "I.V.A",
+    "items": "Productos"
 }
 
 
@@ -79,11 +86,11 @@ SIDEBAR_MENU = {
     ],
     "Albaranes": [
         "Nuevo albarán",
-        "Ver albaranes"
+        "Ver albaranes",
+        "Agrupar albaranes"
     ],
-    "Facturación": [
-        "Ver facturas",
-        "Facturas pendientes"
+    "Facturas": [
+        "Ver facturas"
     ],
     "Clientes": [
         "Nuevo cliente", 
@@ -93,17 +100,16 @@ SIDEBAR_MENU = {
         "Nuevo producto", 
         "Ver productos"
     ],
-    "Usuarios": [
-        "Nuevo usuario",
-        "Ver usuarios",
-        "Mi usuario"
-    ],
+    #"Usuarios": [
+        #"Nuevo usuario",
+        #"Ver usuarios",
+        #"Mi usuario"
+    #],
     "Trabajos": [
         "Nuevo trabajo",
-        "Trabajos pendientes"
+        "Ver trabajos"
     ],
     "Ajustes": [
-        "Tema", 
         "Preferencias"
     ]
     
@@ -114,8 +120,8 @@ INSTRUCTIONS = {
     "Mi Empresa::Historial de operaciones": "open_page",
     "Albaranes::Nuevo albarán": "open_page",
     "Albaranes::Ver albaranes": "open_page",
-    "Facturación::Ver facturas": "view_invoices",
-    "Facturación::Facturas pendientes": "view_pending_invoices",
+    "Albaranes::Agrupar albaranes": "open_page",
+    "Facturas::Ver facturas": "open_page",
     "Clientes::Nuevo cliente": "open_page",
     "Clientes::Ver clientes": "open_page",
     "Productos::Nuevo producto": "open_page",
@@ -124,9 +130,8 @@ INSTRUCTIONS = {
     "Usuarios::Ver usuarios": "open_page",
     "Usuarios::Mi usuario": "open_page",
     "Trabajos::Nuevo trabajo": "open_page",
-    "Trabajos::Trabajos pendientes": "open_page",
-    "Ajustes::Tema": "change_theme",
-    "Ajustes::Preferencias": "change_preferences"
+    "Trabajos::Ver trabajos": "open_page",
+    "Ajustes::Preferencias": "open_page"
 }
 
 PASSWORD_HINT = """La contraseña debe tener al menos:\n8 caracteres, una mayúscula, una minúscula, un número y un carácter especial."""

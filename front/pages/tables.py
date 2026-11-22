@@ -1,13 +1,15 @@
 from PySide6.QtCore import QAbstractTableModel, Qt, QModelIndex, Signal
 from PySide6.QtWidgets import (
-    QWidget, QVBoxLayout, QHBoxLayout, QLineEdit,
+    QWidget, QVBoxLayout, QHBoxLayout, QLineEdit, QCheckBox,
     QPushButton, QTableView, QAbstractItemView, QHeaderView,
-    QDialog, QLabel, QSpinBox, QFormLayout
+    QDialog, QLabel, QSpinBox, QFormLayout, QComboBox
 )
 from src.router import Router, Message
-from database.models import Client, Product, User, Job, Operation
+from database.models import Client, Product, User, Job, Operation, Invoice, InvoiceStatus
 from front.assets.texts import SQLITE_MODEL
 from front.small_widgets import Pricer
+from validation.tools import fmt_euro
+from datetime import datetime
 
 ######################################CLIENT TABLE MODEL AND PAGE######################################
 
@@ -21,23 +23,22 @@ class BasePage(QWidget):
     def __init__(self):
         super().__init__()
         self.router = Router()
-        self.table_model = self.model_cls()
+        self.table_model: BaseTableModel = self.model_cls()
 
+        self._create()
+        self._connect()
+        self._build()
+
+        self.router.handle(Message(instruction="load", model=self.model))
+
+
+    def _create(self):
         self.search_input = QLineEdit()
         self.search_input.setPlaceholderText(self.search_placeholder)
+
         self.search_button = QPushButton("Buscar")
-        self.search_button.clicked.connect(self._on_search)
 
-        _success_signals = (
-            "created", "updated", "deleted"
-        )
-
-        for signal in _success_signals:
-            getattr(self.router, signal).connect(self._refresh)
-
-        search_layout = QHBoxLayout()
-        search_layout.addWidget(self.search_input)
-        search_layout.addWidget(self.search_button)
+        self.search_layout = QHBoxLayout()
 
         self.table = QTableView()
         self.table.setObjectName("dataTable")
@@ -46,14 +47,32 @@ class BasePage(QWidget):
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Stretch)
+        self.table.horizontalHeader()
+
+        self.root_layout = QVBoxLayout(self)
+
+
+    def _connect(self):
+        self.search_button.clicked.connect(self._on_search)
+
+        _success_signals = (
+                    "created", "updated", "deleted"
+                )
+
+        for signal in _success_signals:
+            getattr(self.router, signal).connect(self._refresh)
+
         self.table.doubleClicked.connect(self._on_row_double_clicked)
-
-        root_layout = QVBoxLayout(self)
-        root_layout.addLayout(search_layout)
-        root_layout.addWidget(self.table)
-
         self.router.items_loaded.connect(self._on_items_loaded)
-        self.router.handle(Message(instruction="load", model=self.model))
+
+
+    def _build(self):
+        self.search_layout.addWidget(self.search_input)
+        self.search_layout.addWidget(self.search_button)
+
+        self.root_layout.addLayout(self.search_layout)
+        self.root_layout.addWidget(self.table)
+
 
 
     def _on_items_loaded(self, items: list, model: SQLITE_MODEL):
@@ -80,17 +99,49 @@ class BaseTableModel(QAbstractTableModel):
 
     COLUMNS: list[str] = []
     HEADERS: list[str] = []
+    LEFT_ALIGNED_FIELDS = {"client", "product_name", "name", "email"}
 
     def __init__(self):
         super().__init__()
         self._items: list[dict] = []
-
+        self._original_items = []
 
     def set_items(self, items: list[dict]):
         self.beginResetModel()
-        self._items = [self._clear_nones(item) for item in items]
+
+        sorted_items = sorted(
+            items, 
+            key=lambda x: (x.get('date'), x.get("id", 0)), 
+            reverse=True
+        )
+
+        self._original_items = sorted_items
+        cleared_items = [self._clear_nones(item) for item in sorted_items]
+        self._items = self._filtered_items(cleared_items)
+
         self.endResetModel()
 
+
+    @staticmethod
+    def _filtered_items(items: list[dict]) -> list[dict]:
+        for item in items:
+            for k, v in item.items():
+
+                match k:
+                    case "subtotal"|"total"|"unit_price"|"price"|"budget":
+                        if v:
+                            item[k] = fmt_euro(v)
+
+                    case "date" | "due_date":
+                        if v:
+                            parsed = datetime.fromisoformat(v)
+                            item[k] = parsed.strftime("%d/%m/%Y")
+
+                    case "client":
+                        item[k] = v["name"] if v else ""        
+
+        return items
+        
 
     def rowCount(self, parent=QModelIndex()):
         return len(self._items)
@@ -101,12 +152,21 @@ class BaseTableModel(QAbstractTableModel):
 
 
     def data(self, index, role=Qt.DisplayRole):
-        if not index.isValid() or role != Qt.DisplayRole:
+        if not index.isValid():
             return None
 
         item = self._items[index.row()]
         field = self.COLUMNS[index.column()]
-        return str(item.get(field, ""))
+
+        if role == Qt.DisplayRole:
+            return str(item.get(field, ""))
+
+        if role == Qt.TextAlignmentRole:
+            if field in self.LEFT_ALIGNED_FIELDS:
+                return Qt.AlignLeft | Qt.AlignVCenter
+            return Qt.AlignCenter
+
+        return None
 
 
     def headerData(self, section, orientation, role=Qt.DisplayRole):
@@ -120,14 +180,15 @@ class BaseTableModel(QAbstractTableModel):
 
 
     def item_at(self, row: int) -> dict:
-        return self._items[row]
+        return self._original_items[row]
 
 
     @staticmethod
     def _clear_nones(data: dict) -> dict:
         return {
-            k: ("" if v is None else v) for k, v in data.items()
+            k: ("" if not v else v) for k, v in data.items()
         }
+
 
 #####################################################################################
 #############################CLIENT TABLE############################################
@@ -169,7 +230,7 @@ class UserTableModel(BaseTableModel):
 
 
 
-class UsersPage(BasePage):    
+class UsersPage(BasePage):
     model = User
     model_cls = UserTableModel
     search_placeholder = "Buscar cliente..."
@@ -259,21 +320,59 @@ class JobTableModel(BaseTableModel):
 
 
 
-class PendingJobsPage(BasePage):
+class JobsPage(BasePage):
     model = Job
     model_cls = JobTableModel
     search_placeholder = "Buscar trabajo..."
 
 
     def __init__(self):
+        self._items = []
         super().__init__()
+
+
+    def _create(self):
+        super()._create()
+
+        self.check_pendings = QCheckBox("Ver trabajos pendientes.")
+        self.check_pendings.setChecked(False)
+
+
+    def _connect(self):
+        super()._connect()
+
+        self.check_pendings.toggled.connect(self._change_check_state)
         self.table_model.job_toggled.connect(self._on_job_toggled)
+
+
+    def _build(self):
+        self.search_layout.addWidget(self.search_input)
+        self.search_layout.addWidget(self.search_button)
+
+        self.check_search_layout = QHBoxLayout()
+        self.check_search_layout.addWidget(self.check_pendings)
+        self.check_search_layout.addLayout(self.search_layout)
+
+        self.root_layout.addLayout(self.check_search_layout)
+        self.root_layout.addWidget(self.table)
+
+
+    def _change_check_state(self, checked: bool):
+        if checked:
+            self.check_pendings.setText("Ver todos los trabajos.")
+            self.table_model.set_items(
+                [item for item in self._items if not item.get("done")]
+            )
+        else:
+            self.check_pendings.setText("Ver trabajos pendientes.")
+            self.table_model.set_items(self._items)
+            
 
 
     def _on_items_loaded(self, items: list, model):
         if model is self.model:
-            pending = [job for job in items if not job.get("done")]
-            self.table_model.set_items(pending)
+            self._items = items
+            self.table_model.set_items(self._items)
 
 
     def _on_job_toggled(self, job_id: int, done: bool):
@@ -308,7 +407,8 @@ class InvoiceItemsTableModel(QAbstractTableModel):
 
     COLUMNS = ["product_name", "quantity", "unit_price", "total", "actions"]
     HEADERS = ["Producto", "Cantidad", "Precio", "Total", ""]
-    CENTERED_COLUMNS = {"unit_price", "total"}
+    CENTERED_COLUMNS = {"quantity", "unit_price", "total"}
+
 
     def __init__(self):
         super().__init__()
@@ -331,6 +431,8 @@ class InvoiceItemsTableModel(QAbstractTableModel):
         field = self.COLUMNS[index.column()]
 
         if role == Qt.DisplayRole:
+            if field in ("quantity", "actions"):
+                return None
             return str(item.get(field, ""))
 
         if role == Qt.TextAlignmentRole and field in self.CENTERED_COLUMNS:
@@ -366,7 +468,8 @@ class InvoiceItemsTableModel(QAbstractTableModel):
 
 
     def items(self) -> list[dict]:
-        return list(self._items)
+        items_list = list(self._items)
+        return items_list if len(items_list) > 0 else None
 
 
     def update_item(self, row: int, values: dict):
@@ -383,115 +486,91 @@ class InvoiceItemsTableModel(QAbstractTableModel):
     def item_at(self, row: int) -> dict:
         return self._items[row]
 
+#####################################################################################
+#############################GENERIC INVOICE TABLE###################################
+#####################################################################################
+
+class InvoiceTableModel(BaseTableModel):
+    COLUMNS = ["invoice_number", "client", "date", "total", "status"]
+    HEADERS = ["Nº Factura", "Cliente", "Fecha", "Importe", "Estado"]
 
 
-class InvoiceItemDetailDialog(QDialog):
 
-    def __init__(self, item: dict, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Detalle del producto")
-        self.setFixedSize(320, 220)
-        self.item = item
+class InvoicePage(BasePage):
+    model = Invoice
+    model_cls = InvoiceTableModel
 
-        self.deleted = False
-        self._editing = False
+    show_status_selector = True
+    default_status: InvoiceStatus | None = None
+    _SELECTABLE_STATUS = [s for s in InvoiceStatus if s != InvoiceStatus.ALBARAN]
 
-        self._create()
-        self._connect()
-        self._build()
-
+    def __init__(self):
+        self._invoice_status = self.default_status
+        super().__init__()
 
     def _create(self):
-        self.product_label = QLabel(self.item["product_name"])
+        super()._create()
 
-        self.quantity_input = QSpinBox()
-        self.quantity_input.setMinimum(1)
-        self.quantity_input.setMaximum(999999)
-        self.quantity_input.setValue(self.item["quantity"])
-        self.quantity_input.setEnabled(False)
+        if self.show_status_selector:
+            self.status_combo = QComboBox()
+            self.status_combo.blockSignals(True)
+            self.status_combo.setPlaceholderText("Selecciona un estado...")
+            for status in self._SELECTABLE_STATUS:
+                self.status_combo.addItem(status.value, status)
+            self.status_combo.blockSignals(False)
 
-        self.unit_price_input = Pricer()
-        self.unit_price_input.setValue(self.item["unit_price"])
-        self.unit_price_input.setEnabled(False)
-
-        self.product_layout = QHBoxLayout()
-        self.quantity_layout = QHBoxLayout()
-        self.price_layout = QHBoxLayout()
-        self.form_layout = QFormLayout()
-        self.actions_layout = QHBoxLayout()
-        self.root_layout = QVBoxLayout(self)
-
-        self.edit_button = QPushButton("Editar")
-        self.edit_button.setObjectName("topBarBtn")
-
-        self.remove_button = QPushButton("Quitar")
-        self.remove_button.setObjectName("warning")
-
-
-    def _build(self):
-        for layout, items in zip(
-            (
-                self.product_layout, self.quantity_layout, self.price_layout
-            ), 
-            (
-                ("Producto", self.product_label),
-                ("Cantidad", self.quantity_input),
-                ("Precio", self.unit_price_input)
-            )
-        ):
-            layout.setContentsMargins(2, 2, 2, 2)
-            layout.setSpacing(4)
-            label = items[0]
-            widget = items[1]
-
-            self._make_row(layout, label, widget)
-            self.form_layout.addRow(layout)
-
-        self.actions_layout.addWidget(self.edit_button)
-        self.actions_layout.addStretch()
-        self.actions_layout.addWidget(self.remove_button)
-
-        self.root_layout.addLayout(self.form_layout)
-        self.root_layout.addLayout(self.actions_layout)
+            self.combo_search_layout = QHBoxLayout()
+            self.combo_search_layout.setContentsMargins(2, 2, 2, 2)
 
 
     def _connect(self):
-        self.edit_button.clicked.connect(self._on_edit_or_save)
-        self.remove_button.clicked.connect(self._on_remove)
+        super()._connect()
 
-        
-    @staticmethod
-    def _make_row(layout: QHBoxLayout, label: str, widget: QWidget):
-        layout.addWidget(QLabel(f"{label}"))
-        layout.addStretch()
-        layout.addWidget(widget)
+        if self.show_status_selector:
+            self.status_combo.currentIndexChanged.connect(self._on_status_changed)
 
 
-    def _on_edit_or_save(self):
-        if self._editing:
-            self._editing = False
-            self.quantity_input.setEnabled(False)
-            self.unit_price_input.setEnabled(False)
-            self.accept()
+    def _build(self):
+        if self.show_status_selector:
+            self.search_layout.addWidget(self.search_input)
+            self.search_layout.addWidget(self.search_button)
+
+            self.combo_search_layout.addWidget(self.status_combo)
+            self.combo_search_layout.addLayout(self.search_layout)
+
+            self.root_layout.addLayout(self.combo_search_layout)
+            self.root_layout.addWidget(self.table)
 
         else:
-            self._editing = True
-            self.edit_button.setText("Guardar")
-            self.quantity_input.setEnabled(True)
-            self.unit_price_input.setEnabled(True)
+            super()._build()
 
 
-    def _on_remove(self):
-        self.deleted = True
-        self.accept()
+    def _on_status_changed(self, index: int):
+        self._invoice_status = self.status_combo.itemData(index)
+        self._refresh()
 
 
-    def get_values(self) -> dict:
-        quantity = self.quantity_input.value()
-        unit_price = self.unit_price_input.value()
+    def _on_items_loaded(self, items: list[dict], model: SQLITE_MODEL):
+        if model is self.model:
 
-        return {
-            "quantity": quantity,
-            "unit_price": unit_price,
-            "total": round(quantity * unit_price, 2),
-        }
+            if self._invoice_status is None:
+                invoices = [
+                        invoice for invoice in items
+                        if invoice.get("status") != InvoiceStatus.ALBARAN.value
+                    ]
+                self.table_model.set_items(invoices)
+
+            else:
+                invoices = [
+                    invoice for invoice in items
+                    if invoice.get("status") == self._invoice_status.value
+                ]
+                self.table_model.set_items(invoices)
+
+#####################################################################################
+#############################ALBARAN INVOICE PAGE####################################
+#####################################################################################
+
+class AlbaranInvoicePage(InvoicePage):
+    default_status = InvoiceStatus.ALBARAN
+    show_status_selector = False

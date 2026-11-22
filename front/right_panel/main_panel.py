@@ -3,13 +3,14 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Slot, QObject
 from front.pages.page_model import WelcomePage, Page
+from front.pages.preferences_page import PreferencesPage
 from src.router import Router, Message
 from src.errors import PageError
 from front.pages.details import (
     ClientDetailPage, ProductDetailPage, 
     UserDetailPage, MyCompanyDetailPage, 
     JobDetailPage, OperationDetailPage,
-    MyUserDetailPage
+    MyUserDetailPage, InvoiceDetailPage
     )
 from front.pages.forms import (
     ClientForm, ProductForm, UserForm,
@@ -17,9 +18,11 @@ from front.pages.forms import (
     )
 from front.pages.tables import (
     ClientsPage, ProductsPage, 
-    UsersPage, PendingJobsPage,
-    OperationsPage
+    UsersPage, JobsPage,
+    OperationsPage, AlbaranInvoicePage,
+    InvoicePage
     )
+from front.pages.group import GroupAlbaranesPage
 from src.auth.log_session import Session
 
 
@@ -28,6 +31,10 @@ _BODY_PAGE_FACTORY = {
     "MyCompany::details": MyCompanyDetailPage,
     "Mi Empresa::Historial de operaciones": OperationsPage,
     "Albaranes::Nuevo albarán": InvoiceForm,
+    "Albaranes::Ver albaranes": AlbaranInvoicePage,
+    "Albaranes::Agrupar albaranes": GroupAlbaranesPage,
+    "Facturas::Ver facturas": InvoicePage,
+    "Invoice::details": InvoiceDetailPage,
     "Operation::details": OperationDetailPage,
     "Clientes::Nuevo cliente": ClientForm,
     "Clientes::Ver clientes": ClientsPage,
@@ -40,8 +47,9 @@ _BODY_PAGE_FACTORY = {
     "Usuarios::Mi usuario": lambda: MyUserDetailPage(Session().get_user()),
     "User::details": UserDetailPage,
     "Trabajos::Nuevo trabajo": JobForm,
-    "Trabajos::Trabajos pendientes": PendingJobsPage,
-    "Job::details": JobDetailPage
+    "Trabajos::Ver trabajos": JobsPage,
+    "Job::details": JobDetailPage,
+    "Ajustes::Preferencias": PreferencesPage
 }
 
 class MainPanel(QWidget):
@@ -90,7 +98,6 @@ class MainPanel(QWidget):
     def _on_details(self, data: dict, model):
         key = f"{model.__name__}::details"
         self._open_page(key, data)
-
 
 
 class PageManager():

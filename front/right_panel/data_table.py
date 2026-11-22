@@ -33,8 +33,13 @@ class DataTable(QWidget):
         self.table.setShowGrid(False)
 
         header = self.table.horizontalHeader()
-        header.setSectionResizeMode(QHeaderView.Stretch)
-        header.setDefaultAlignment(Qt.AlignLeft)
+
+        for i in range(len(self.columns)):
+            header.setSectionResizeMode(i, QHeaderView.Stretch)
+
+        self.table.setWordWrap(False)
+        self.table.setTextElideMode(Qt.TextElideMode.ElideRight)
+        self.table.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
 
         layout.addWidget(self.table)
 
@@ -42,9 +47,15 @@ class DataTable(QWidget):
         self.table.setRowCount(len(rows))
 
         for row_idx, row_data in enumerate(rows):
-
             for col_idx, value in enumerate(row_data):
 
                 item = QTableWidgetItem(str(value))
                 item.setFlags(item.flags() & ~Qt.ItemIsEditable)
+
+                if col_idx == 0:
+                    item.setTextAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+
+                else:
+                    item.setTextAlignment(Qt.AlignCenter)
+
                 self.table.setItem(row_idx, col_idx, item)
