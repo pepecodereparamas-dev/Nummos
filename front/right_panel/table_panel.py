@@ -2,14 +2,17 @@ from PySide6.QtWidgets import (
     QWidget, QLabel, QVBoxLayout, 
     QPushButton, QHBoxLayout, QMessageBox
     )
+from PySide6.QtCore import Qt, Slot, QSize
+from PySide6.QtGui import QIcon
 from datetime import datetime
-from PySide6.QtCore import Qt, Slot
 from front.right_panel.data_table import DataTable
 from front.right_panel.info_box import InfoBox
 from validation.tools import fmt_euro
 from src.router import Router, Message
 from src.auth.log_session import Session
 from database.models import Job, Invoice, InvoiceStatus
+from front.assets.paths import resource_path
+
 
 
 class TablePanel(QWidget):
@@ -32,17 +35,23 @@ class TablePanel(QWidget):
         self.table_container.setObjectName("tableContainer")
 
         self.user_widget = QWidget()
+        self.user_widget.setObjectName("userContainer")
 
         self.user_label = QLabel()
         self.user_label.setObjectName("loggedUser")
 
-        self.close_session_btn = QPushButton("Cerrar sesión")
-        self.close_session_btn.setObjectName("warning")
-        self.close_session_btn.setFixedSize(130, 40)
+        self.logout_btn = QPushButton()
+        self.logout_btn.setIcon(QIcon(resource_path("front/assets/icons/logout_icon.png")))
+        self.logout_btn.setIconSize(QSize(20, 20))
+        self.logout_btn.setLayoutDirection(Qt.RightToLeft)
+        self.logout_btn.setObjectName("logout")
+        self.logout_btn.adjustSize()
+        self.logout_btn.setToolTip("Cerrar sesión")
 
         self.user_layout = QHBoxLayout(self.user_widget)
         self.user_layout.setContentsMargins(4, 4, 4, 4)
         self.user_layout.setSpacing(8)
+        self.user_layout.addStretch()
 
         self.table_layout = QVBoxLayout(self.table_container)
         self.table_layout.setContentsMargins(0, 0, 0, 0)
@@ -64,7 +73,7 @@ class TablePanel(QWidget):
             ["Cliente", "Fecha"]
         )
 
-        self.profit_box = InfoBox("Facturación")
+        self.profit_box = InfoBox("Ingresos")
         self.jobs_box = InfoBox("Trabajos\nRealizados")
 
         self.monthly_info = QLabel("En este mes...")
@@ -75,7 +84,7 @@ class TablePanel(QWidget):
     def _connect(self):
         self.router.refresh.connect(self.refresh_info)
         self.router.items_loaded.connect(self._chosse_info_box)
-        self.close_session_btn.clicked.connect(self._on_close_session)
+        self.logout_btn.clicked.connect(self._on_close_session)
 
 
     def _build(self):
@@ -89,13 +98,15 @@ class TablePanel(QWidget):
                 "pending_invoices", "upcoming_jobs"
             ),
             "user_layout": (
-                "user_label", "close_session_btn"
+                "user_label", "logout_btn"
             )
 
         }
 
         for layout, widgets in items.items():
             self._add_widgets(layout, widgets)
+
+        self.user_layout.addStretch()
 
         self.root_layout.addWidget(self.user_widget, 11)
         self.root_layout.addWidget(self.info_container, 24)
@@ -121,11 +132,11 @@ class TablePanel(QWidget):
             case "Job":
                 true_list, false_list = self._sep_by_field_value(data, "done", True)
 
-                self.jobs_box.set_data(str(len(true_list)))
+                self.jobs_box.set_data(str(self._get_monthly_done_jobs(true_list)))
                 self._get_upcoming_jobs(false_list)
 
             case "Invoice":
-                true_list, false_list = self._sep_by_field_value(data, "status", InvoiceStatus.PAGADA)
+                true_list, false_list = self._sep_by_field_value(data, "status", InvoiceStatus.PAGADA.value)
 
                 self._get_monthly_profit(true_list)
                 self._get_pendings_invoices(false_list)
@@ -135,24 +146,60 @@ class TablePanel(QWidget):
         true_list, false_list = [], []
 
         for item in data:
-
-            if item.get(field) is true_value:
+            if item.get(field) == true_value:
                 true_list.append(item)
-
             else:
                 false_list.append(item)
 
         return true_list, false_list
 
 
+    def _is_this_month(self, iso_date: str | None) -> bool:
+        if not iso_date:
+            return False
+
+        try:
+            value = datetime.fromisoformat(iso_date)
+        except ValueError:
+            return False
+
+        now = datetime.now()
+        return value.year == now.year and value.month == now.month
+
+
     def _get_monthly_profit(self, invoices: list[dict]):
         total_amount = [
-            invoice.get("total") 
-            for invoice in invoices 
-            if invoice.get("status") == InvoiceStatus.PAGADA
+            invoice.get("total")
+            for invoice in invoices
+            if self._is_this_month(invoice.get("date"))
         ]
 
         self.profit_box.set_data(fmt_euro(sum(total_amount)))
+
+
+    def _get_monthly_done_jobs(self, done_jobs: list[dict]) -> int:
+        return len([
+            job for job in done_jobs
+            if self._is_this_month(job.get("date"))
+        ])
+
+
+    def _get_pendings_invoices(self, pending_invoices: list[dict]):
+        clients = []
+        amounts = []
+        invoices = [
+            i for i in pending_invoices if i.get("status") not in (InvoiceStatus.PAGADA.value, InvoiceStatus.ALBARAN.value)
+        ]
+
+        for i in invoices:
+            clients.append(i.get("client"))
+            amounts.append(i.get("total"))
+
+        self.pending_invoices.set_rows(
+            [
+                (client.get("name"), fmt_euro(amount)) for client, amount in zip(clients, amounts)
+            ]
+        )
 
 
     def _get_upcoming_jobs(self, upcoming_jobs: list[dict]):
@@ -171,17 +218,11 @@ class TablePanel(QWidget):
         )
 
         self.upcoming_jobs.set_rows(sorted(
-            [(name, date) for name, date in zip(names, dates)], 
+            [
+                (name, date) for name, date in zip(names, dates)
+            ], 
             key=lambda row: datetime.fromisoformat(row[1])
             ))
-
-
-    def _get_pendings_invoices(self, pending_invoices: list[dict]):
-        for i in pending_invoices:
-            for k, v in i:
-                print(k, v)
-
-
 
     def _user_name(self):
         if self.session.is_logged_in():
