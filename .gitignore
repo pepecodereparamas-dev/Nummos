@@ -4,3 +4,7 @@ __pycache__/
 *.db
 .env
 *.drawio
+build/
+dist/
+Output/
+.claude/settings.local.json
