@@ -79,9 +79,9 @@ class MyCompany(Company):
 #---------------------------------------------------------------------------------------------------------------------#
                                             ### USER ### 
 #---------------------------------------------------------------------------------------------------------------------#
-
+'''
 class User(Base):
-    __tablename__ = "users"
+        __tablename__ = "users"
 
     id : Mapped[int] = mapped_column(Integer, primary_key=True)
     name : Mapped[str] = mapped_column(String(100), nullable=False)
@@ -91,9 +91,8 @@ class User(Base):
     failed_attempts : Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     locked_until : Mapped[datetime | None] = mapped_column(nullable=True)
 
-    operations: Mapped[list["Operation"]] = relationship(back_populates="user")
-
-
+    operations: Mapped[list["Operation"]] = relationship(back_populates="user") 
+'''
 #---------------------------------------------------------------------------------------------------------------------#
                                             ### CLIENT ### 
 #---------------------------------------------------------------------------------------------------------------------#
@@ -109,7 +108,6 @@ class Client(Company):
 #---------------------------------------------------------------------------------------------------------------------#
                                             ### PRODUCT ### 
 #---------------------------------------------------------------------------------------------------------------------#
-
 
 class Product(Base):
     __tablename__ = "products"
@@ -182,10 +180,10 @@ class Operation(Base):
 
     id : Mapped[int] = mapped_column(primary_key=True)
     date : Mapped[datetime] = mapped_column(DateTime, nullable=False)
-    user_id : Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
+    #user_id : Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
     description : Mapped[dict] = mapped_column(JSON, nullable=False)
 
-    user : Mapped["User"] = relationship(back_populates="operations")
+    #user : Mapped["User"] = relationship(back_populates="operations")
 
 #---------------------------------------------------------------------------------------------------------------------#
 
@@ -198,3 +196,8 @@ def _set_invoice_number(mapper, connection, target):
             .where(Invoice.id == target.id)
             .values(invoice_number=number)
         )
+
+
+#############################TEMPORARY########################3
+class User():
+    pass

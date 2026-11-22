@@ -127,5 +127,5 @@ class OperationOUT(BaseModel):
 
     id: int
     date: datetime
-    user_id: int
+    #user_id: int
     description: dict

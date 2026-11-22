@@ -134,5 +134,5 @@ class JobIN(BaseModel):
 
 class OperationIN(BaseModel):
     date: AwareDatetime
-    user_id: int
+    #user_id: int
     description: dict

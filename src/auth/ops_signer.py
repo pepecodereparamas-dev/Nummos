@@ -7,7 +7,9 @@ from PySide6.QtCore import QObject
 from src.router import Router, Message
 from validation.schemas_in import OperationIN
 from src.auth.log_session import Session
-from database.models import Job, Invoice
+from database.models import Job, Invoice, MyCompany
+from src.crud import read_all
+from src.errors import DatabaseError
 from validation.tools import validation_error_report
 
 class ActionType(str, Enum):
@@ -68,10 +70,23 @@ class OperationSigner(QObject):
 
             self.router = Router()
 
+    
+    def get_user(self) -> str:
+        try:
+            companies = read_all(MyCompany)
 
-    def get_user(self) -> tuple[int, str]:
+        except DatabaseError:
+            return "Sistema"
+
+        return companies[0].name if companies else "Sistema"
+
+
+    '''def get_user(self) -> tuple[int | None, str]:
         user = Session().get_user()
-        return (user.get('id'), user.get('name'))
+        if user:
+            return (user.get('id'), user.get('name'))
+
+        return (None, "Sistema")'''
 
 
     def get_now(self) -> datetime:
@@ -81,7 +96,7 @@ class OperationSigner(QObject):
     def get_ops_sign(self, model: SQLITE_MODEL, schema: PYDANTIC_SCHEMA, action: ActionType, changes: dict|None = None) -> dict|None:
         signer = OperationSigner()
         now = signer.get_now()
-        user_id, user_name = signer.get_user()
+        user_name = signer.get_user()
 
         description = SignedOperation(
             entity_type=model.__class__.__name__,
@@ -93,7 +108,6 @@ class OperationSigner(QObject):
 
         raw_data = {
             "date": now,
-            "user_id": user_id,
             "description": description.to_dict()
         }
 

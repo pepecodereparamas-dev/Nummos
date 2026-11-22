@@ -7,9 +7,10 @@ from PySide6.QtGui import QIcon, QAction
 from database.models import User
 from src.router import Router, Message
 from src.auth.auth_manager import has_any_user
-from front.pages.forms import FirstUserForm
+from front.pages.forms import UserForm
 from front.logo import Logo
 from src.auth.log_session import Session
+from front.main_widgets import PasswordInput
 
 
 class LogInWindow(QDialog):
@@ -35,23 +36,20 @@ class LogInWindow(QDialog):
         self.form_layout = QFormLayout()
         self.form_layout.setContentsMargins(4, 4, 4, 4)
 
-        if not has_any_user():
-            FirstUserForm()
-            
-        else:
-            self._create()
-            self._connect()
-            self._build()
+        self._create()
+        self._connect()
+        self._build()
 
 
-    def _section(self, label_text: str, input_text: str) -> tuple[QObject, ...]:
+    def _section(self, label_text: str, input_text: str, is_pwd: bool = False) -> tuple[QObject, ...]:
         label = QLabel(f"{label_text}")
         label.setObjectName("loginLabel")
         label.setAlignment(Qt.AlignLeft)
 
-        input = QLineEdit()
+        input = QLineEdit() if not is_pwd else PasswordInput()
         input.setPlaceholderText(f"Ingresa tu {input_text}...")
-
+        input.setFixedWidth(350)
+        
         layout = QVBoxLayout()
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(8)
@@ -69,14 +67,7 @@ class LogInWindow(QDialog):
         self.label_layout.setSpacing(8)
 
         self.email_label, self.email_input, self.email_layout = self._section("Email", "correo electrónico")
-        self.pwd_label, self.pwd_input, self.pwd_layout = self._section("Password", "contraseña")
-
-        self.pwd_input.setEchoMode(QLineEdit.EchoMode.Password)
-
-        self.toggle_pwd_action = QAction(self)
-        self.toggle_pwd_action.setIcon(QIcon("front/assets/icons/eye_closed.png"))
-        self.toggle_pwd_action.setToolTip("Mostrar/ocultar contraseña")
-        self.pwd_input.addAction(self.toggle_pwd_action, QLineEdit.TrailingPosition)
+        self.pwd_label, self.pwd_input, self.pwd_layout = self._section("Password", "contraseña", is_pwd=True)
 
         self.login_btn = QPushButton("Login")
         self.login_btn.setObjectName("loginButton")
@@ -93,7 +84,6 @@ class LogInWindow(QDialog):
         self.login_btn.clicked.connect(self._on_login)
         self.cancel_btn.clicked.connect(self._on_cancel)
         self.router.login_ok.connect(self._on_login_ok)
-        self.toggle_pwd_action.triggered.connect(self._toggle_password_visibility)
 
 
     def _on_login(self):
@@ -118,17 +108,6 @@ class LogInWindow(QDialog):
 
         self.email_input.setFocus()
         
-
-
-    def _toggle_password_visibility(self):
-        if self.pwd_input.echoMode() == QLineEdit.Password:
-            self.pwd_input.setEchoMode(QLineEdit.Normal)
-            self.toggle_pwd_action.setIcon(QIcon("front/assets/icons/eye_open.png"))
-
-        else:
-            self.pwd_input.setEchoMode(QLineEdit.Password)
-            self.toggle_pwd_action.setIcon(QIcon("front/assets/icons/eye_closed.png"))
-
 
     def _build(self):
         elements = {

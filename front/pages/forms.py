@@ -430,26 +430,6 @@ class UserForm(BaseForm):
             self._confirm_stage()
             QMessageBox.information(self, "Éxito", "Contraseña creada.")
 
-
-#---------------------------------------------------------------------------------------------------------------------#
-                                            ### FIRST USER FORM ### 
-#---------------------------------------------------------------------------------------------------------------------#
-
-class FirstUserForm(UserForm):
-    def __init__(self):
-        super().__init__()
-        self.save_button.clicked.connect()
-
-    def _register_user(self):
-        raw_data = self._get_raw_data()
-
-        try:
-            data = self.schema(**clear_data(raw_data))
-            self.router.handle(Message("register_user", data.model_dump(), self.model))
-
-        except ValidationError as ve:
-            self._show_errors(validation_error_report(ve))
-
 #---------------------------------------------------------------------------------------------------------------------#
                                             ### MY COMPANY ### 
 #---------------------------------------------------------------------------------------------------------------------#

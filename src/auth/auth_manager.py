@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from PySide6.QtCore import Slot
-from database.models import User
+from database.models import User, MyCompany
 from src.router import Router, Message
 from src.crud import read_one_by_field, update, read_all
 from src.errors import DatabaseError
@@ -11,11 +11,19 @@ LOCK_MINUTES = 5
 
 
 def has_any_user() -> bool:
-        try:
-            return len(read_all(User)) > 0
+    try:
+        return len(read_all(User)) > 0
 
-        except DatabaseError:
-            return False
+    except DatabaseError:
+        return False
+
+
+def has_any_company() -> bool:
+    try:
+        return len(read_all(MyCompany)) > 0
+
+    except DatabaseError:
+        return False
 
 
 
@@ -34,23 +42,7 @@ class AuthManager:
             self._initialized = True
 
             self.router = Router()
-
-            self._signals = ("login", "register_user")
-            self._methods = ("_login", "_register_user")
-
-            for signal, method in zip(self._signals, self._methods):
-                getattr(self.router, signal).connect(getattr(self, method))
-
-
-    @Slot(dict, object)
-    def _register_user(self, data: dict, model: type[User]):
-        payload = {
-            **data,
-            "hashed_password": hash_pwd(data.pop("hashed_password")),
-            "status": True,
-        }
-
-        self.router.handle(Message("create", payload, model))
+            self.router.login.connect(self._login)
 
 
     def _safe_update(self, model: type[User], user_id: int, fields: list[str], values: list) -> bool:
