@@ -1,9 +1,11 @@
-from PySide6.QtGui import QTextCharFormat, QColor, QIcon, QAction
+from PySide6.QtGui import QTextCharFormat, QColor
 from PySide6.QtWidgets import (
-    QDateEdit, QCalendarWidget, QDoubleSpinBox, 
-    QWidget, QLabel, QLineEdit, QHBoxLayout, QPushButton
+    QDateEdit, QCalendarWidget, QDoubleSpinBox, QButtonGroup,
+    QWidget, QHBoxLayout, QPushButton, QComboBox
     )
-from PySide6.QtCore import QLocale, QDate, Qt
+from PySide6.QtCore import (
+    QLocale, QDate, Qt, QPoint
+    )
 
 
 class Calendar(QDateEdit):
@@ -56,40 +58,31 @@ class Pricer(QDoubleSpinBox):
 
 
 
-class PasswordSection(QWidget):
-    def __init__(self, label_text: str, btn_text: str):
+class BooleanButton(QWidget):
+
+    def __init__(self, btn_1_txt: str, btn_0_txt: str, initial: bool = False):
         super().__init__()
 
-        self.container_layout = QHBoxLayout(self)
-        
-        self.password_input = QLineEdit()
-        self.password_input.setMaxLength(255)
-        self.password_input.setPlaceholderText("*")
-        self.password_input.setEchoMode(QLineEdit.EchoMode.Password)
-        self.password_input.setObjectName("passwordInput")
+        self.setObjectName("booleanWidget")
 
-        self.password_label = QLabel(label_text)
-        self.password_label.setObjectName("passwordLabel")
+        self._root_layout = QHBoxLayout(self)
+        self._root_layout.setContentsMargins(2, 2, 2, 2)
 
-        self.password_btn = QPushButton(btn_text)
-        self.password_btn.setObjectName("savePasswordBtn")
+        self.first_button = QPushButton(btn_1_txt)
+        self.first_button.setObjectName("booleanBtn1")
+        self.first_button.setCheckable(True)
 
-        self.toggle_pwd_action = QAction(self)
-        self.toggle_pwd_action.setIcon(QIcon("front/assets/icons/eye_closed.png"))
-        self.toggle_pwd_action.setToolTip("Mostrar/ocultar contraseña")
-        self.password_input.addAction(self.toggle_pwd_action, QLineEdit.TrailingPosition)
-        
-        self.toggle_pwd_action.triggered.connect(self._toggle_password_visibility)
+        self.second_button = QPushButton(btn_0_txt)
+        self.second_button.setObjectName("booleanBtn0")
+        self.second_button.setCheckable(True)
 
-        for widget in (self.password_label, self.password_input, self.save_password_btn):
-            self.container_layout.addWidget(widget)
+        self._group = QButtonGroup(self)
+        self._group.setExclusive(True)
+        self._group.addButton(self.first_button)
+        self._group.addButton(self.second_button)
 
+        self._root_layout.addWidget(self.first_button)
+        self._root_layout.addWidget(self.second_button)
+        self._root_layout.addStretch()
 
-    def _toggle_password_visibility(self):
-        if self.pwd_input.echoMode() == QLineEdit.Password:
-            self.pwd_input.setEchoMode(QLineEdit.Normal)
-            self.toggle_pwd_action.setIcon(QIcon("front/assets/icons/eye_open.png"))
-
-        else:
-            self.pwd_input.setEchoMode(QLineEdit.Password)
-            self.toggle_pwd_action.setIcon(QIcon("front/assets/icons/eye_closed.png"))
+        (self.second_button if initial else self.first_button).setChecked(True)

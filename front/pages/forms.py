@@ -2,9 +2,9 @@ from PySide6.QtWidgets import (
     QWidget, QFormLayout, QVBoxLayout, QHBoxLayout, 
     QComboBox, QSizePolicy, QTextEdit, QLineEdit, 
     QLabel, QPushButton, QMessageBox, QFileDialog,
-    QCheckBox, QSpinBox, QAbstractSpinBox
+    QCheckBox
 )
-from front.main_widgets import InvoiceItemsField
+from front.main_widgets import InvoiceItemsField, PercentAmountField, PasswordInput
 from front.small_widgets import Calendar, Pricer
 from PySide6.QtCore import Qt
 from pydantic import ValidationError
@@ -18,8 +18,9 @@ from database.models import (
 from validation.schemas_in import (
     ClientIN, ProductIN, UserIN, MyCompanyIN, JobIN, InvoiceIN
     )
-from front.pages.small import ClientSmallPage, RelationSelector
+from front.pages.small import ClientSmallPage, RelationSelector, OptionalDateField
 from src.router import Router, Message
+from src.settings_manager import SettingsManager
 
 
 class BaseForm(QWidget):
@@ -27,10 +28,10 @@ class BaseForm(QWidget):
     schema = None
     model = None
     instruction = "create"
-    form_size: tuple[int]|None = None  #--> (width, height)
 
     def __init__(self):
         super().__init__()
+        self.adjustSize()
 
         self.router = Router()
 
@@ -56,10 +57,6 @@ class BaseForm(QWidget):
         self.bottom_layout.addStretch()
         self.bottom_layout.addWidget(self.save_button)
         self.root_layout.addLayout(self.bottom_layout)
-
-        if self.form_size is not None:
-            self.form_container.setFixedSize(*self.form_size)
-            self.root_layout.setAlignment(self.form_container, Qt.AlignmentFlag.AlignHCenter)
 
         self.save_button.clicked.connect(self._on_save_clicked)
 
@@ -116,7 +113,6 @@ class BaseForm(QWidget):
 
 class CompanyForm(BaseForm):
 
-    form_size = (650, 650)
 
     def __init__(self):
         super().__init__()
@@ -217,7 +213,6 @@ class ProductForm(BaseForm):
 
     schema = ProductIN
     model = Product
-    form_size = (600, 200)
 
     def __init__(self):
         super().__init__()
@@ -274,7 +269,6 @@ class UserForm(BaseForm):
 
     schema = UserIN
     model = User
-    form_size = (600, 400)
 
     def __init__(self):
         super().__init__()
@@ -299,20 +293,12 @@ class UserForm(BaseForm):
         self.email_input = QLineEdit()
         self.email_input.setPlaceholderText("*")
 
-        self.password_input = QLineEdit()
-        self.password_input.setMaxLength(255)
-        self.password_input.setPlaceholderText("*")
-        self.password_input.setEchoMode(QLineEdit.EchoMode.Password)
-        self.password_input.setObjectName("passwordInput")
+        self.password_input = PasswordInput()
 
         self.password_label = QLabel("Contraseña")
         self.password_label.setObjectName("passwordLabel")
 
-        self.second_password_input = QLineEdit()
-        self.second_password_input.setMaxLength(255)
-        self.second_password_input.setPlaceholderText("*")
-        self.second_password_input.setEchoMode(QLineEdit.EchoMode.Password)
-        self.second_password_input.setObjectName("passwordInput")
+        self.second_password_input = PasswordInput()
 
         self.second_password_label = QLabel("Confirmar")
         self.second_password_label.setObjectName("passwordLabel")
@@ -538,7 +524,6 @@ class JobForm(BaseForm):
 
     schema = JobIN
     model = Job
-    form_size = (600, 300)
 
     def __init__(self):
         super().__init__()
@@ -616,7 +601,6 @@ class InvoiceForm(BaseForm):
 
     schema = InvoiceIN
     model = Invoice
-    form_size = (850, 650)
 
     def __init__(self):
             super().__init__()
@@ -627,43 +611,33 @@ class InvoiceForm(BaseForm):
             
     
     def _create(self):
+        settings = SettingsManager()
+
         self._subtotal = None
+        self._total = None
+        self._iva = None
+        self._discount = None
 
         self.client_selector = RelationSelector(ClientSmallPage)
         self.client_selector.setEnabled(True)
-        self.client_selector.select_button.setFixedWidth(130)
 
-        self.client_label= QLabel("Cliente")
+        self.client_label = QLabel("Cliente")
 
         self.date_label = QLabel("Fecha")
         self.date_input = Calendar()
 
-        self.due_date_check_btn = QCheckBox("Plazo límite de pago")
+        self.due_date_field = OptionalDateField(label="Vencimiento", placeholder="Sin fecha de vencimiento")
 
-        self.due_date_label = QLabel("Fecha")
-        self.due_date_input = Calendar()
+        self.discount_field = PercentAmountField("Descuento", initial_percent=settings.default_discount_percent, initial_base=0.0)
 
-        self.iva_label = QLabel("I.V.A %:")
-        self.iva_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-
-        self.iva_input = QLineEdit("21")
-        self.iva_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.iva_input.setEnabled(False)
-        self.iva_input.setFixedWidth(50)
-
-        self.discount_label = QLabel("Descuento %:")
-        self.discount_label.setAlignment(Qt.AlignmentFlag.AlignRight)
-
-        self.discount_input = QSpinBox()
-        self.discount_input.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.discount_input.setValue(0)
-        self.discount_input.setFixedWidth(50)
-        self.discount_input.setButtonSymbols(QAbstractSpinBox.ButtonSymbols.NoButtons)
+        self.iva_field = PercentAmountField("I.V.A", initial_percent=settings.default_iva_percent, initial_base=0.0)
+        self.iva_field.setEnabled(False)
 
         self.payment_method_label = QLabel("Modo de pago")
         self.payment_method_input = QComboBox()
+        self.payment_method_input.setObjectName("popupUpCombo")
 
-        self.items_field = InvoiceItemsField()
+        self.items_field = InvoiceItemsField(editable=True)
 
         self.subtotal_label = QLabel("Subtotal: 0.00 €")
         self.subtotal_label.setAlignment(Qt.AlignmentFlag.AlignRight)
@@ -677,8 +651,6 @@ class InvoiceForm(BaseForm):
         self.date_layout = QVBoxLayout()
         self.client_date_layout = QHBoxLayout()
         self.payment_method_layout = QVBoxLayout()
-        self.discount_layout = QHBoxLayout()
-        self.iva_layout = QHBoxLayout()
         self.discount_iva_layout = QVBoxLayout()
         self.totals_layout = QVBoxLayout()
         self.billing_summary_layout = QHBoxLayout()
@@ -689,26 +661,14 @@ class InvoiceForm(BaseForm):
             "invoicing_date_layout": [
                 "date_label", "date_input"
             ],
-            "due_date_layout": [
-                "due_date_label", "due_date_input"
-            ],
             "date_layout": [
-                "invoicing_date_layout", "due_date_check_btn", "due_date_layout"
+                "invoicing_date_layout", "due_date_field"
             ],
             "client_date_layout": [
                 "date_layout", "client_layout"
             ],
             "payment_method_layout": [
                 "payment_method_label", "payment_method_input"
-                        ],
-            "iva_layout": [
-                "iva_label", "iva_input"
-            ],
-            "discount_layout": [
-                "discount_label", "discount_input"
-                        ],
-            "discount_iva_layout": [
-                "iva_layout", "discount_layout"
             ],
             "totals_layout": [
                 "subtotal_label", "total_label"
@@ -718,17 +678,18 @@ class InvoiceForm(BaseForm):
         for layout in [*_to_build.keys(), "client_layout", "billing_summary_layout"]:
             self._get_standard_layout(getattr(self, layout))
 
-        self.client_layout.addStretch()
         self.client_layout.addWidget(self.client_label)
-        self.client_layout.addWidget(self.client_selector.line_edit)
-        self.client_layout.addWidget(self.client_selector.select_button)
+        self.client_layout.addWidget(self.client_selector, stretch=1)
+
+        self.discount_iva_layout.addWidget(self.discount_field, alignment=Qt.AlignmentFlag.AlignRight)
+        self.discount_iva_layout.addWidget(self.iva_field, alignment=Qt.AlignmentFlag.AlignRight)
 
         self.billing_summary_layout.addLayout(self.payment_method_layout)
         self.billing_summary_layout.addStretch()
         self.billing_summary_layout.addLayout(self.discount_iva_layout)
         self.billing_summary_layout.addStretch()
         self.billing_summary_layout.addLayout(self.totals_layout)
-        
+
         for method in PaymentMethod:
             self.payment_method_input.addItem(method.value, method)
 
@@ -737,37 +698,29 @@ class InvoiceForm(BaseForm):
 
         for row in (
             self.client_date_layout, self.items_field, self.billing_summary_layout
-            ):
+        ):
             self.form_layout.addRow(row)
 
 
     def _connect(self):
         self.items_field.totals_changed.connect(self._on_totals_changed)
-        self.due_date_check_btn.toggled.connect(self._on_toggled)
-        self.discount_input.valueChanged.connect(lambda _: self._on_totals_changed(self._subtotal or 0))
-        self._on_toggled(self.due_date_check_btn.isChecked())
+        self.discount_field.spin_box.valueChanged.connect(lambda _: self._on_totals_changed(self._subtotal or 0))
 
 
     def _on_totals_changed(self, subtotal: float):
         self._subtotal = subtotal
 
-        discount_percent = self.discount_input.value()
-        self._discount = round(subtotal * (discount_percent / 100), 2)
+        self.discount_field.set_base(subtotal)
+        self._discount = self.discount_field.amount()
 
-        base = self._subtotal - self._discount
-        self._iva = round(base * 0.21, 2)
+        base = subtotal - self._discount
+        self.iva_field.set_base(base)
+        self._iva = self.iva_field.amount()
+
         self._total = round(base + self._iva, 2)
 
         self.subtotal_label.setText(f"Subtotal: {fmt_euro(self._subtotal)}")
         self.total_label.setText(f"Total: {fmt_euro(self._total)}")
-
-
-    def _on_toggled(self, checked: bool):
-        self.due_date_input.setEnabled(checked)
-
-        self.due_date_label.setProperty("inactive", not checked)
-        self.due_date_label.style().unpolish(self.due_date_label)
-        self.due_date_label.style().polish(self.due_date_label)
 
 
     @staticmethod
@@ -780,7 +733,7 @@ class InvoiceForm(BaseForm):
         return {
             "client_id": self.client_selector.selected_id(),
             "date": self.date_input.date().toPython(),
-            "due_date": self.due_date_input.date().toPython() if self.due_date_check_btn.isChecked() else None,
+            "due_date": self.due_date_field.value(),
             "subtotal": self._subtotal,
             "iva": self._iva,
             "discount": self._discount,
@@ -789,7 +742,3 @@ class InvoiceForm(BaseForm):
             "items": self.items_field.get_items(),
             "status": InvoiceStatus.ALBARAN
         }
-
-#---------------------------------------------------------------------------------------------------------------------#
-                                            ### INVOICE ITEM ### 
-#---------------------------------------------------------------------------------------------------------------------#
