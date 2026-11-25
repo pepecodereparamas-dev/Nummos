@@ -112,4 +112,4 @@ I use Claude Code as a coding assistant while learning. The rules it follows in 
 
 ## License
 
-Nummos is released under the MIT License. See [LICENSE].
+Nummos is released under the MIT License. See [LICENSE](LICENSE).
