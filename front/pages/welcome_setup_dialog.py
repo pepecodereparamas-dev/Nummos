@@ -138,10 +138,6 @@ class WelcomeSetupDialog(QDialog):
     def _on_created(self, model_name: str):
         if model_name == "MyCompany" and not self._company_created:
             self._company_created = True
-            self.stack.setCurrentIndex(2)
-
-        elif model_name == "User" and not self._user_created:
-            self._user_created = True
             self.accept()
 
 
