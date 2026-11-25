@@ -21,23 +21,20 @@ WELCOME_TEXT = """
 <div style="text-align:center;">
     <p style="font-size:17px; font-weight:600; font-style:italic;
               color:#4B6A88; margin-bottom:100px;">
-        Compromiso, solidez y precisión en cada movimiento de tierras.
+        Albaranes, facturas y clientes en un solo lugar.
     </p>
     <p style="font-size:14px; line-height:150%; text-align:justify;
               color:#4B6A88; margin-bottom:50px;">
-        Desde nuestra fundación, nos hemos consolidado como un referente
-        de seriedad y confianza en el sector de las excavaciones. Guiados
-        por la responsabilidad y el rigor técnico, transformamos el terreno
-        con la máxima seguridad y eficiencia, garantizando el cumplimiento
-        estricto de los plazos y normativas en cada proyecto.
+        <b>Nummos</b> es una aplicación de escritorio para pequeños negocios
+        de España. Permite gestionar clientes, productos y trabajos, emitir
+        albaranes y facturas con su IVA y descuento, y exportarlas a PDF sin
+        depender de una suscripción.
     </p>
     <p style="font-size:14px; line-height:150%; text-align:justify;
               color:#4B6A88;">
-        Nuestra experiencia, unida a un equipo profesional altamente
-        cualificado y una flota técnica avanzada, nos permite ofrecer
-        soluciones robustas y adaptadas a las exigencias de nuestros
-        clientes. En <b>ExampleCustomer</b>, la profesionalidad y la
-        palabra dada son los cimientos de nuestra reputación.
+        Empieza por <b>Mi Empresa</b> para guardar tus datos fiscales y tu
+        logo, y después crea tus clientes y productos desde el menú lateral.
+        Este es un proyecto de estudio y portafolio, todavía en desarrollo.
     </p>
 </div>
 """
