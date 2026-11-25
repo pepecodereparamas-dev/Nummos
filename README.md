@@ -21,7 +21,6 @@ The user interface is in Spanish, and the invoicing rules follow the Spanish mar
 - Generate a monthly report and search across records.
 - Keep a history of the operations made in the application.
 - Light and dark themes, and default values for IVA, discount and due date.
-- Company data and logo come from settings, so nothing client-specific is hardcoded.
 
 <!-- screenshot: invoice list -->
 
