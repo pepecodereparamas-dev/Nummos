@@ -104,6 +104,7 @@ The application is built in one-folder mode, so the Qt libraries stay as separat
 - There is no automated test suite yet. Adding pytest is planned.
 - Windows only: the database path depends on `LOCALAPPDATA`.
 - The interface is available in Spanish only.
+- Invoice number depends on the database id and the date. Consecutive numbering per series and year is planned.
 
 ## Working with AI
 
